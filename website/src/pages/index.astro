@@ -18,18 +18,19 @@ const chapters = [
   { number: 12, title: 'Mailboxes, Backpressure, and Resource Governance' },
   { number: 13, title: 'Clustering, Sharding, and Virtual Actors' },
   { number: 14, title: 'Coordination Protocols Inside and Between Agents' },
-  { number: 15, title: 'Learned Routing and Adaptive Reasoning Effort' },
-  { number: 16, title: 'Tracing and Diagnosing Message-Driven Agents' },
-  { number: 17, title: 'Security, Isolation, and Governance' },
-  { number: 18, title: 'Testing and Benchmarking Agent Runtimes' },
+  { number: 15, title: 'Learned Routing' },
+  { number: 16, title: 'Adaptive Reasoning Effort' },
+  { number: 17, title: 'Tracing and Diagnosing Message-Driven Agents' },
+  { number: 18, title: 'Security, Isolation, and Governance' },
+  { number: 19, title: 'Testing and Benchmarking Agent Runtimes' },
 ];
 const parts = [
   { number: 'I', title: 'Foundations', description: 'The actor model as an execution model for agent systems.', range: [1, 4] },
   { number: 'II', title: 'Building the Harness', description: 'Model, tool and memory components become actors.', range: [5, 7] },
   { number: 'III', title: 'Reliability', description: 'Supervision, durable sessions, and safe handling of side effects.', range: [8, 11] },
   { number: 'IV', title: 'Scale and Coordination', description: 'Flow control, sharding, and coordination protocols.', range: [12, 14] },
-  { number: 'V', title: 'Adaptive Runtimes', description: 'Learning to route work and allocate reasoning effort.', range: [15, 15] },
-  { number: 'VI', title: 'Production', description: 'Tracing, security, and trustworthy runtime benchmarks.', range: [16, 18] },
+  { number: 'V', title: 'Adaptive Runtimes', description: 'Learning to route work and allocate reasoning effort.', range: [15, 16] },
+  { number: 'VI', title: 'Production', description: 'Tracing, security, and trustworthy runtime benchmarks.', range: [17, 19] },
 ];
 ---
 <BaseLayout>
@@ -62,7 +63,7 @@ const parts = [
           <p>
             We are writing this book because the agents we build and study keep failing in familiar ways, with tools that
             hang, models that hit their rate limits and processes that crash after they have already deployed something,
-            and to us each of those failures looks like a problem that the actor model solved for telephone switches
+            and to us those failures look like problems that the actor model solved for telephone switches
             decades ago.
           </p>
           <p>

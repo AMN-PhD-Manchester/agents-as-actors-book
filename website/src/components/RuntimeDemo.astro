@@ -17,14 +17,14 @@
           </p>
           <p>
             The video records the real terminal console, about two and a half minutes long, as the model is overloaded,
-            the context is compacted, staging and the ticket tracker each lose an acknowledgement, the agent's session is
-            crashed and a person approves the comment, and the runtime recovers from each fault without repeating the
+            the context is compacted, staging and the ticket tracker both lose an acknowledgement, the agent's session is
+            crashed and a person approves the comment, and the runtime recovers from the faults without repeating the
             deployment or the comment.
           </p>
           <p>
             The simulation below runs the runtime in your browser. Run the ticket, then crash an actor, lose an
-            acknowledgement or overload the model, and watch the journal and the effect ledger keep the deployment and the
-            comment to one each. A scripted model stands in for the real ones, as it does by default in the runtime.
+            acknowledgement or overload the model, and watch the journal and the effect ledger keep the run to one deployment and
+            one comment. A scripted model stands in for the real ones, as it does by default in the runtime.
           </p>
           <p class="rt-code">
             <a class="rt-badge" href="https://github.com/nenuadrian/agents-as-actors-book/tree/main/runtime"
@@ -118,7 +118,7 @@
     { name: 'comment_on_ticket', effect: 'irreversible', service: 'tracker' },
   ];
   const FINISHED = ['done', 'failed', 'stopped', 'refused', 'cancelled'];
-  // Simulated milliseconds. Handling costs make each message visible as it leaves the mailbox.
+  // Simulated milliseconds. Handling costs make messages visible as they leave the mailbox.
   const COST = { Step: 100, PipeResult: 200, RunTask: 240, Complete: 120, Invoke: 160, StartChild: 180 };
   const WORK = { read_file: 240, write_file: 300, run_tests: 800, staging: 420, tracker: 360, lookup: 160 };
   const LATENCY = { main: 750, small: 550 };
@@ -1108,7 +1108,7 @@
   const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   const SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
-  // The layout follows the runtime map. Each box sits inside the supervisor that restarts it.
+  // The layout follows the runtime map, in which a box sits inside the supervisor that restarts it.
   const GEO = {
     ticket: { x: 414, y: 8, w: 356, h: 46 },
     kernel: { x: 16, y: 68, w: 1168, h: 372 },
@@ -1272,7 +1272,7 @@
       node.textContent = content;
       return node;
     }
-    // Writes to the DOM when something has changed and skips it otherwise, which keeps each frame cheap.
+    // Writes to the DOM when something has changed and skips it otherwise, which keeps frames cheap.
     function set(node, key, value) {
       const cacheKey = '_' + key;
       if (node[cacheKey] === value) return;
@@ -1914,7 +1914,7 @@
   .rt-pulse-up { fill: #b26a00; }
   .rt-supline { stroke: #b26a00; stroke-width: 2; stroke-dasharray: 6 4; }
 
-  .rt-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 0 0 18px; padding: 0; list-style: none; color: var(--muted); font-size: 0.74rem; }
+  .rt-legend { display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 8px 30px; margin: 0 0 18px; padding: 0; list-style: none; color: var(--muted); font-size: 0.74rem; }
   .rt-legend li { display: inline-flex; align-items: center; gap: 7px; line-height: 1.2; }
   .rt-legend svg { display: block; width: auto; height: 12px; flex: none; }
   .rt-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
