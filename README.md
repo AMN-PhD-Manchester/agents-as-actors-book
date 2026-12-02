@@ -1,6 +1,6 @@
 # Agents as Actors
 
-[![Run notebook checks](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/notebooks.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/notebooks.yml) [![Build and deploy website](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/deploy-site.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/deploy-site.yml) [![Test the reference runtime](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/runtime.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/runtime.yml)
+[![Run notebook checks](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/notebooks.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/notebooks.yml) [![Build and deploy website](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/deploy-site.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/deploy-site.yml) [![Test the runtime](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/runtime.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/runtime.yml)
 
 Building reliable AI agent runtimes with supervision, durable state, and message passing.
 
@@ -8,9 +8,9 @@ Building reliable AI agent runtimes with supervision, durable state, and message
 
 This repository accompanies *Agents as Actors*, a book in progress by Adrian Mircea Nenu and Mingfei Sun. The chapter notebooks are early drafts that build intuition through small, runnable Python models of the runtime ideas in the book.
 
-## Reference runtime
+## The runtime
 
-[`runtime/`](runtime) holds the reference runtime that the book builds chapter by chapter, a working prototype in Python on an actor kernel. An application describes its tools, the services behind them and its agents, and the runtime supervises the parts, journals the decisions, keeps side effects to one per key, asks a person before risky tool calls and reads untrusted input in quarantine, with a terminal console for watching it work and breaking it on purpose and a simulator that runs it on virtual time under seeded faults. It runs a coding agent on a repository you point it at, the book's ticket agent and a customer support agent, and its [README](runtime/README.md) shows how to run them on a scripted model, on Claude or on an OpenAI-compatible model, and how to build an agent of your choosing on it.
+[`runtime/`](runtime) holds the agent runtime that the book builds chapter by chapter, a working prototype in Python on an actor kernel. An application describes its tools, the services behind them and its agents, and the runtime supervises the parts, journals the decisions, keeps side effects to one per key, asks a person before risky tool calls and reads untrusted input in quarantine, with a terminal UI for watching it work and breaking it on purpose and a simulator that runs it on virtual time under seeded faults. It runs a coding agent on a repository you point it at, the book's ticket agent and a customer support agent, and its [README](runtime/README.md) shows how to run them on a scripted model, on Claude or on an OpenAI-compatible model, and how to build an agent of your choosing on it.
 
 ```sh
 cd runtime

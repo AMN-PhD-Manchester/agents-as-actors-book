@@ -1,4 +1,4 @@
-"""The actor kernel of the Agents as Actors reference runtime."""
+"""The actor kernel of the Agents as Actors runtime."""
 from .core import (
     Actor,
     ActorCrashed,

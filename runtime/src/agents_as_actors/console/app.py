@@ -46,7 +46,7 @@ class ConsoleBridge(Actor):
 class RuntimeConsole(App):
     TITLE = "Agents as Actors"
     ENABLE_COMMAND_PALETTE = False   # the keys in the footer cover what the console does
-    SUB_TITLE = "reference runtime console"
+    SUB_TITLE = "agent runtime on actors"
     CSS = """
     #left { width: 1fr; }
     #right { width: 1fr; }

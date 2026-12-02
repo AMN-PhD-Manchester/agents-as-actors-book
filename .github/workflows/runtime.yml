@@ -1,4 +1,4 @@
-name: Test the reference runtime
+name: Test the runtime
 
 on:
   push:

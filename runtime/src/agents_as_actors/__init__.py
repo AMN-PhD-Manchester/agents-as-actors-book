@@ -1,4 +1,4 @@
-"""The reference runtime from Agents as Actors, by Adrian Mircea Nenu and Mingfei Sun.
+"""The agent runtime from Agents as Actors, by Adrian Mircea Nenu and Mingfei Sun.
 
 An application describes its tools, services and agents, and the runtime runs it on supervised
 actors with a journal, an effect ledger, approvals, a quarantine and model actors. The ticket agent
