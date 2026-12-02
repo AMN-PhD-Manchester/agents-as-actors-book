@@ -1,0 +1,694 @@
+---
+// Interactive demo of one request flowing through an actor runtime.
+// Everything is simulated in the browser, deterministically, with no network calls.
+---
+<section class="rt-section" id="runtime" aria-labelledby="rt-heading">
+  <div class="rt-inner">
+    <div class="rt-head">
+      <div>
+        <p class="section-label">Try it</p>
+        <h2 id="rt-heading">One request through an actor runtime</h2>
+      </div>
+      <p class="rt-intro">
+        Send a prompt and follow it from the chat window through a router and a session's supervision tree, out to two shared
+        model pools and back as a stream of tokens. Click an actor to crash it, and watch its supervisor restart it while the
+        work carries on from where the journal left it.
+      </p>
+    </div>
+
+    <div class="rt-controls">
+      <div class="rt-buttons">
+        <button type="button" class="rt-btn rt-primary" data-rt="send">Send a prompt</button>
+        <button type="button" class="rt-btn" data-rt="reset">Reset</button>
+        <div class="rt-speed" role="group" aria-label="Simulation speed">
+          <button type="button" data-rt-speed="0.5">Slow</button>
+          <button type="button" data-rt-speed="1" aria-pressed="true">Normal</button>
+          <button type="button" data-rt-speed="2">Fast</button>
+        </div>
+      </div>
+      <dl class="rt-stats">
+        <div><dt>Messages</dt><dd data-stat="messages">0</dd></div>
+        <div><dt>Restarts</dt><dd data-stat="restarts">0</dd></div>
+        <div><dt>Retries</dt><dd data-stat="retries">0</dd></div>
+        <div><dt>Dead letters</dt><dd data-stat="dead">0</dd></div>
+        <div><dt>Duplicate edits stopped</dt><dd data-stat="dupes">0</dd></div>
+      </dl>
+    </div>
+
+    <div class="rt-stage">
+      <div class="rt-scroll">
+        <svg class="rt-svg" viewBox="0 0 1200 650" role="group" aria-label="Actor runtime diagram. Actors can be crashed with Enter or a click."></svg>
+      </div>
+      <ul class="rt-legend" aria-label="Legend">
+        <li><svg viewBox="0 0 18 13" class="rt-legend-env" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-dot rt-dot-request" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>request</li>
+        <li><svg viewBox="0 0 18 13" class="rt-legend-env" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-dot rt-dot-reply" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>reply</li>
+        <li><svg viewBox="0 0 18 13" class="rt-legend-env" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-dot rt-dot-stream" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>token sent to the client</li>
+        <li><svg viewBox="0 0 40 12" class="rt-legend-wide" aria-hidden="true"><rect x="1" y="2.5" width="10" height="7" class="rt-mdot rt-dot-request" /><path d="M1 2.5l5 3.8 5-3.8" class="rt-flap" /><rect x="14" y="2.5" width="10" height="7" class="rt-mdot rt-dot-reply" /><path d="M14 2.5l5 3.8 5-3.8" class="rt-flap" /><rect x="27" y="2.5" width="10" height="7" class="rt-mslot" /></svg>mailbox, messages waiting their turn</li>
+        <li><svg viewBox="0 0 40 12" class="rt-legend-wide" aria-hidden="true"><rect x="0" y="8" width="26" height="3" class="rt-bar" /></svg>handling one message</li>
+        <li><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" fill="#b26a00" /><text x="10" y="14" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">↻</text></svg>restarts</li>
+        <li><svg viewBox="0 0 24 14" class="rt-legend-wide" aria-hidden="true"><rect x="1" y="1" width="22" height="12" class="rt-card rt-down" /></svg>crashed</li>
+      </ul>
+      <p class="rt-hint">Each actor takes one message at a time from its mailbox. Crash the coding agent while it waits for the strong model, or crash the whole session, and read the event log.</p>
+    </div>
+
+    <div class="rt-bottom">
+      <div class="rt-log-wrap">
+        <p class="rt-label">Event log</p>
+        <ol class="rt-log" data-rt="log"></ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const root = document.querySelector('.rt-section');
+  if (root) init(root);
+
+  function init(root) {
+    const svg = root.querySelector('.rt-svg');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const W = 132, H = 62, HW = W / 2, HH = H / 2;
+
+    // accepts and sends list each actor's message protocol, shown in a compartment under the actor.
+    const DEFS = [
+      { id: 'ui', name: 'Chat UI', sub: 'client actor', x: 90, y: 290, sup: null, accepts: ['title', 'token', 'done'], sends: ['prompt'] },
+      { id: 'router', name: 'Router', sub: 'routes by thread', x: 250, y: 290, sup: 'runtime', accepts: ['prompt'], sends: ['route'] },
+      { id: 'session', name: 'Session', sub: 'thread supervisor', x: 410, y: 290, sup: 'runtime', accepts: ['route'], sends: ['start'] },
+      { id: 'task', name: 'Task', sub: 'orchestrator', x: 570, y: 290, sup: 'session', accepts: ['start', 'title', 'fixed'], sends: ['summarise', 'fix', 'title', 'token', 'done'] },
+      { id: 'title', name: 'Title agent', sub: 'names the thread', x: 740, y: 90, sup: 'session', accepts: ['summarise', 'generated'], sends: ['generate', 'title'] },
+      { id: 'coder', name: 'Coding agent', sub: 'plans the fix', x: 740, y: 290, sup: 'session', accepts: ['fix', 'generated', 'edited', 'passed', 'verdict'], sends: ['generate', 'edit', 'run', 'review', 'fixed'] },
+      { id: 'judge', name: 'Judge', sub: 'checks the result', x: 740, y: 500, sup: 'session', accepts: ['review'], sends: ['verdict'] },
+      { id: 'editor', name: 'Editor tool', sub: 'edits files', x: 905, y: 140, sup: 'session', accepts: ['edit'], sends: ['edited'] },
+      { id: 'tests', name: 'Test runner', sub: 'runs the tests', x: 905, y: 250, sup: 'session', accepts: ['run'], sends: ['passed'] },
+      { id: 'fast', name: 'Fast model', sub: 'small and cheap', x: 1090, y: 90, sup: 'runtime', accepts: ['generate'], sends: ['generated'] },
+      { id: 'strong', name: 'Strong model', sub: 'large and careful', x: 1090, y: 500, sup: 'runtime', accepts: ['generate'], sends: ['generated'] },
+    ];
+    const LINE = 11;
+    // The compartment lists accepted messages in the left column and sent ones in the right, one per row.
+    for (const d of DEFS) {
+      d.compRows = Math.max(d.accepts.length, d.sends.length);
+      d.compH = (d.compRows + 1) * LINE + 10;
+    }
+    const SESSION_CHILDREN = ['task', 'title', 'coder', 'judge', 'editor', 'tests'];
+    const COST = { ui: 80, router: 140, session: 140, task: 200, title: 240, coder: 280, judge: 480, editor: 380, tests: 800, fast: 600, strong: 1400 };
+    const PROMPTS = [
+      { text: 'Fix the missing null check in auth.py', title: 'Null check in auth.py',
+        tokens: ['Added a guard for a missing user in load_user', ', with a regression test', ', and the full suite passes.'] },
+      { text: 'Add a test for the login timeout', title: 'Login timeout test',
+        tokens: ['Added a test that expires the session after thirty minutes', ' and checks the redirect', '. All tests pass.'] },
+      { text: 'Speed up the slow user search', title: 'Faster user search',
+        tokens: ['Added an index on users.email', ' and cached the lookup', ', and search now runs in under 40 ms.'] },
+    ];
+    // Requests are closed by a matching reply, or (for forwarders) once the receiver has processed them.
+    const REPLY_OF = { summarise: 'title', fix: 'fixed', generate: 'generated', edit: 'edited', run: 'passed', review: 'verdict' };
+    const ACK_ON_PROCESS = new Set(['prompt', 'route', 'start']);
+
+    let actors, edges, now, events, inflight, ghosts, flashes, stats, logItems, msgSeq, journal, appliedEdits, promptCount, speed, last;
+    const els = {};
+
+    // ---------- geometry ----------
+    // Edges meet the actor's outline, which includes the protocol compartment below the card.
+    function anchor(a, tx, ty) {
+      const dx = tx - a.x, dy = ty - a.y;
+      const below = HH + (a.compH || 0);
+      const sx = dx ? HW / Math.abs(dx) : Infinity;
+      const sy = dy > 0 ? below / dy : dy < 0 ? HH / -dy : Infinity;
+      const s = Math.min(sx, sy);
+      return [a.x + dx * s, a.y + dy * s];
+    }
+    function polyline(points) {
+      const segs = [];
+      let total = 0;
+      for (let i = 1; i < points.length; i++) {
+        const [x0, y0] = points[i - 1], [x1, y1] = points[i];
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        segs.push({ x0, y0, x1, y1, len, start: total });
+        total += len;
+      }
+      return {
+        len: total,
+        at(u) {
+          const d = Math.max(0, Math.min(1, u)) * total;
+          const s = segs.find((g) => d <= g.start + g.len) || segs[segs.length - 1];
+          const f = s.len ? (d - s.start) / s.len : 0;
+          return [s.x0 + (s.x1 - s.x0) * f, s.y0 + (s.y1 - s.y0) * f];
+        },
+        d: 'M' + points.map((p) => p.join(' ')).join(' L'),
+      };
+    }
+
+    // ---------- drawing ----------
+    function el(tag, attrs = {}, parent) {
+      const n = document.createElementNS(SVGNS, tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      if (parent) parent.appendChild(n);
+      return n;
+    }
+
+    function build() {
+      svg.textContent = '';
+      el('rect', { x: 330, y: 26, width: 660, height: 562, class: 'rt-box' }, svg);
+      el('text', { x: 346, y: 47, class: 'rt-boxlabel' }, svg).textContent = 'Session supervision tree, one per thread';
+      el('text', { x: 1090, y: 47, class: 'rt-boxlabel', 'text-anchor': 'middle' }, svg).textContent = 'Shared model pools';
+      const runtimePill = el('g', { class: 'rt-pill' }, svg);
+      el('rect', { x: 186, y: 30, width: 128, height: 26 }, runtimePill);
+      el('text', { x: 250, y: 47, 'text-anchor': 'middle' }, runtimePill).textContent = 'Runtime supervisor';
+      actors.runtime = { id: 'runtime', name: 'Runtime supervisor', x: 250, y: 43 };
+
+      const edgeLayer = el('g', { class: 'rt-edges' }, svg);
+      const pairs = [['ui', 'router'], ['router', 'session'], ['session', 'task'], ['task', 'title'], ['task', 'coder'],
+        ['coder', 'judge'], ['coder', 'editor'], ['coder', 'tests'], ['title', 'fast'], ['coder', 'strong']];
+      edges = pairs.map(([a, b]) => {
+        const A = actors[a], B = actors[b];
+        const line = polyline([anchor(A, B.x, B.y), anchor(B, A.x, A.y)]);
+        el('path', { d: line.d, class: 'rt-edge' }, edgeLayer);
+        return { a, b, ...line };
+      });
+      const T = actors.task, U = actors.ui;
+      const stream = polyline([[T.x, T.y + HH + T.compH], [T.x, 612], [U.x, 612], [U.x, U.y + HH + U.compH]]);
+      el('path', { d: stream.d, class: 'rt-edge rt-stream' }, edgeLayer);
+      el('text', { x: 330, y: 632, class: 'rt-boxlabel', 'text-anchor': 'middle' }, svg).textContent = 'token stream back to the client';
+      edges.push({ a: 'task', b: 'ui', ...stream });
+
+      els.supLayer = el('g', {}, svg);
+      for (const d of DEFS) {
+        const a = actors[d.id];
+        const g = el('g', { class: 'rt-node', transform: `translate(${a.x - HW} ${a.y - HH})` }, svg);
+        if (d.sup) {
+          g.classList.add('rt-crashable');
+          g.setAttribute('tabindex', '0');
+          g.setAttribute('role', 'button');
+          g.setAttribute('aria-label', `Crash ${d.name}`);
+          g.addEventListener('click', () => crash(a, 'killed from the page'));
+          g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); crash(a, 'killed from the page'); } });
+          el('title', {}, g).textContent = `Click to crash ${d.name}`;
+        }
+        a.rect = el('rect', { width: W, height: H, class: 'rt-card' }, g);
+        el('text', { x: 12, y: 21, class: 'rt-name' }, g).textContent = d.name;
+        a.subEl = el('text', { x: 12, y: 36, class: 'rt-sub' }, g);
+        el('text', { x: 12, y: 52, class: 'rt-mlabel' }, g).textContent = 'mailbox';
+        a.slots = [];
+        for (let i = 0; i < 5; i++) {
+          const sx = 56 + i * 11;
+          const box = el('rect', { x: sx, y: 45.5, width: 9, height: 6.5, class: 'rt-mslot' }, g);
+          const flap = el('path', { d: `M${sx} 45.5l4.5 3.4 4.5-3.4`, class: 'rt-flap', style: 'display:none' }, g);
+          a.slots.push({ box, flap });
+        }
+        a.more = el('text', { x: 114, y: 52, class: 'rt-more' }, g);
+        a.bar = el('rect', { x: 0, y: H - 3, width: 0, height: 3, class: 'rt-bar' }, g);
+        a.badge = el('g', { class: 'rt-badge', transform: `translate(${W - 14} 13)` }, g);
+        el('rect', { x: -10, y: -10, width: 20, height: 20 }, a.badge);
+        a.badgeText = el('text', { 'text-anchor': 'middle', y: 4 }, a.badge);
+
+        el('rect', { x: 0, y: H, width: W, height: d.compH, class: 'rt-comp' }, g);
+        a.inSpans = {}; a.outSpans = {};
+        for (const [label, names, store, x] of [['in', d.accepts, a.inSpans, 12], ['out', d.sends, a.outSpans, 72]]) {
+          el('text', { x, y: H + 15, class: 'rt-comp-label' }, g).textContent = label;
+          names.forEach((n, i) => {
+            const t = el('text', { x, y: H + 15 + LINE * (i + 1), class: 'rt-comp-text' }, g);
+            t.textContent = n;
+            (store[n] = store[n] || []).push(t);
+          });
+        }
+      }
+      els.dotLayer = el('g', {}, svg);
+    }
+
+    // ---------- simulation ----------
+    function reset() {
+      actors = {};
+      for (const d of DEFS) {
+        actors[d.id] = { ...d, inc: 1, state: 'idle', mailbox: [], current: null, busyStart: 0, busyEnd: 0,
+          pending: new Map(), restarts: 0, restartAt: 0, reason: '', mem: {} };
+      }
+      now = 0; events = []; inflight = []; ghosts = []; flashes = []; logItems = []; msgSeq = 0;
+      journal = {}; appliedEdits = new Set(); promptCount = 0;
+      stats = { messages: 0, restarts: 0, retries: 0, dead: 0, dupes: 0 };
+      actors.session.childRestarts = [];
+      build();
+      setThread(null);
+      log('info', 'Runtime started. Send a prompt to begin.');
+    }
+
+    function at(t, fn) {
+      events.push({ t, fn });
+      events.sort((x, y) => x.t - y.t);
+    }
+    function later(actor, delay, fn) {
+      const inc = actor.inc;
+      at(now + delay, () => { if (actor.inc === inc && actor.state !== 'down') fn(); });
+    }
+    function edgeFor(a, b) {
+      return edges.find((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a));
+    }
+
+    function send(fromId, toId, kind, data, opts = {}) {
+      const from = actors[fromId], to = actors[toId];
+      const msg = { id: ++msgSeq, from: fromId, to: toId, kind, data, corr: data.corr, attempt: opts.attempt || 1,
+        fromInc: from.inc, toInc: opts.toInc ?? to.inc };
+      if (REPLY_OF[kind] || ACK_ON_PROCESS.has(kind)) from.pending.set(msg.id, msg);
+      stats.messages++;
+      const edge = edgeFor(fromId, toId);
+      const travel = reduceMotion ? 60 : 300 + edge.len * 0.9;
+      const isReply = !REPLY_OF[kind] && !ACK_ON_PROCESS.has(kind);
+      msg.cls = toId === 'ui' ? 'stream' : isReply ? 'reply' : 'request';
+      from.lastSent = { kind, t: now };
+      inflight.push({ msg, edge, reverse: edge.a !== fromId, t0: now, t1: now + travel, kind: msg.cls });
+      at(now + travel, () => deliver(msg));
+      if (opts.attempt > 1) {
+        stats.retries++;
+        log('retry', `${from.name} retried ${kind} to ${to.name}, attempt ${opts.attempt}`, msg.corr);
+      } else if (toId !== 'ui') {
+        log('msg', `${from.name} → ${to.name}  ${kind}`, msg.corr);
+      }
+      return msg;
+    }
+
+    // A reply goes to the incarnation that asked. After a restart the actor has a new address,
+    // so replies to requests made before the crash become dead letters, as they would in Erlang.
+    function reply(a, m, kind, data) {
+      return send(a.id, m.from, kind, data, { toInc: m.fromInc });
+    }
+
+    function deliver(msg) {
+      inflight = inflight.filter((f) => f.msg !== msg);
+      const to = actors[msg.to];
+      if (to.state === 'down' || to.inc !== msg.toInc) {
+        stats.dead++;
+        const [x, y] = anchor(to, actors[msg.from].x, actors[msg.from].y);
+        ghosts.push({ x, y, t0: now });
+        log('dead', `Dead letter, ${msg.kind} reached ${to.name} after it had stopped`, msg.corr);
+        return;
+      }
+      to.mailbox.push(msg);
+      pump(to);
+    }
+
+    function pump(a) {
+      if (a.state !== 'idle' || !a.mailbox.length) return;
+      const msg = a.mailbox.shift();
+      a.state = 'busy'; a.current = msg; a.busyStart = now; a.busyEnd = now + COST[a.id];
+      const inc = a.inc;
+      at(a.busyEnd, () => {
+        if (a.inc !== inc || a.state === 'down') return;
+        a.state = 'idle'; a.current = null;
+        if (ACK_ON_PROCESS.has(msg.kind)) actors[msg.from].pending.delete(msg.id);
+        for (const [id, p] of a.pending) {
+          if (p.to === msg.from && p.corr === msg.corr && REPLY_OF[p.kind] === msg.kind) a.pending.delete(id);
+        }
+        handle(a, msg);
+        pump(a);
+      });
+    }
+
+    function handle(a, m) {
+      const d = m.data, c = d.corr;
+      switch (a.id + ':' + m.kind) {
+        case 'router:prompt': send('router', 'session', 'route', d); break;
+        case 'session:route':
+          journal[c] = journal[c] || { prompt: d };
+          send('session', 'task', 'start', d);
+          break;
+        case 'task:start': {
+          const j = journal[c];
+          // Start is idempotent per incarnation, so a retried start and a resume do not run the task twice.
+          if (j.done || j.activeInc === a.inc) break;
+          j.activeInc = a.inc;
+          if (j.started) log('journal', `Task resumed ${c} from its journal`, c);
+          j.started = true;
+          if (!j.title) send('task', 'title', 'summarise', { ...d, askInc: actors.task.inc });
+          if (!j.fixed) send('task', 'coder', 'fix', { ...d, askInc: actors.task.inc });
+          else finish(c);
+          break;
+        }
+        case 'title:summarise': {
+          const busy = a.mem['t:' + c] !== undefined;
+          a.mem['t:' + c] = d.askInc;
+          if (!busy) send('title', 'fast', 'generate', { ...d, purpose: 'title' });
+          break;
+        }
+        case 'fast:generate': case 'strong:generate': reply(a, m, 'generated', d); break;
+        case 'title:generated': {
+          const target = a.mem['t:' + c] ?? d.askInc;
+          delete a.mem['t:' + c];
+          send('title', 'task', 'title', d, { toInc: target });
+          break;
+        }
+        case 'task:title':
+          if (!journal[c].title) {
+            journal[c].title = d.prompt.title;
+            send('task', 'ui', 'title', d);
+          }
+          break;
+        case 'coder:fix': {
+          // A repeated fix for work already in progress only updates who gets the answer.
+          const busy = a.mem[c] !== undefined;
+          a.mem[c] = d.askInc;
+          if (!busy) send('coder', 'strong', 'generate', { ...d, purpose: 'patch' });
+          break;
+        }
+        case 'coder:generated': send('coder', 'editor', 'edit', { ...d, key: `${c}:auth.py` }); break;
+        case 'editor:edit':
+          if (appliedEdits.has(d.key)) {
+            stats.dupes++;
+            log('journal', `Editor skipped a repeated edit, idempotency key ${d.key}`, c);
+          } else {
+            appliedEdits.add(d.key);
+          }
+          reply(a, m, 'edited', d);
+          break;
+        case 'coder:edited': send('coder', 'tests', 'run', d); break;
+        case 'tests:run': reply(a, m, 'passed', d); break;
+        case 'coder:passed': send('coder', 'judge', 'review', d); break;
+        case 'judge:review': reply(a, m, 'verdict', { ...d, ok: true }); break;
+        case 'coder:verdict': {
+          const target = a.mem[c] ?? d.askInc;
+          delete a.mem[c];
+          send('coder', 'task', 'fixed', d, { toInc: target });
+          break;
+        }
+        case 'task:fixed':
+          if (!journal[c].fixed) { journal[c].fixed = true; finish(c); }
+          break;
+        case 'ui:title': if (c === els.threadCorr) els.uiTitle = d.prompt.title; break;
+        case 'ui:token': if (c === els.threadCorr) els.uiState = 'streaming'; break;
+        case 'ui:done': if (c === els.threadCorr) els.uiState = 'done'; break;
+      }
+    }
+
+    function finish(c) {
+      const task = actors.task, prompt = journal[c].prompt.prompt;
+      prompt.tokens.forEach((token, i) => later(task, i * 260, () => send('task', 'ui', 'token', { corr: c, token })));
+      later(task, prompt.tokens.length * 260, () => {
+        journal[c].done = true;
+        send('task', 'ui', 'done', { corr: c });
+        log('done', `${c} finished`, c);
+      });
+    }
+
+    // ---------- failures and supervision ----------
+    function crash(a, reason, quiet) {
+      if (!a.sup || a.state === 'down') return;
+      a.state = 'down'; a.inc++; a.reason = reason;
+      const lost = a.mailbox.length + (a.current ? 1 : 0);
+      a.mailbox = []; a.current = null; a.pending.clear(); a.mem = {};
+      flashes.push({ id: a.id, t0: now });
+      if (!quiet) log('crash', `${a.name} crashed (${reason})${lost ? `, ${lost} queued message${lost > 1 ? 's' : ''} lost` : ''}`);
+      if (a.id === 'session') {
+        for (const id of SESSION_CHILDREN) crash(actors[id], 'stopped with its supervisor', true);
+        log('crash', 'Session stopped its children with it');
+      }
+      supervise(a);
+    }
+
+    function supervise(a) {
+      if (a.sup === 'session') {
+        const s = actors.session;
+        if (s.state === 'down') return; // the session restarts its children when it comes back
+        s.childRestarts = s.childRestarts.filter((t) => now - t < 10000);
+        if (s.childRestarts.length >= 3) {
+          log('crash', 'Session exceeded 3 restarts in 10 s and escalated to the runtime supervisor');
+          s.childRestarts = [];
+          crash(s, 'restart intensity exceeded');
+          return;
+        }
+        s.childRestarts.push(now);
+      }
+      const backoff = Math.min(4000, 600 * 2 ** Math.min(3, a.recent || 0));
+      a.recent = (a.recent || 0) + 1;
+      later(actors.runtime, 0, () => {});
+      a.restartAt = now + backoff;
+      const inc = a.inc;
+      at(now + backoff, () => { if (a.inc === inc && a.state === 'down') restart(a); });
+      at(now + 15000, () => { a.recent = Math.max(0, (a.recent || 1) - 1); });
+    }
+
+    function restart(a) {
+      if (a.sup === 'session' && actors.session.state === 'down') return;
+      a.state = 'idle'; a.restarts++; stats.restarts++;
+      const supName = a.sup === 'session' ? 'Session' : 'Runtime supervisor';
+      log('restart', `${supName} restarted ${a.name}`);
+      els.supLines.push({ from: a.sup, to: a.id, t0: now });
+      if (a.id === 'session') {
+        SESSION_CHILDREN.forEach((id, i) => at(now + 120 * (i + 1), () => {
+          const ch = actors[id];
+          if (actors.session.state !== 'down' && ch.state === 'down') {
+            ch.state = 'idle';
+            els.supLines.push({ from: 'session', to: id, t0: now });
+          }
+        }));
+        at(now + 120 * (SESSION_CHILDREN.length + 1), () => resumeTasks());
+      }
+      if (a.id === 'task') at(now + 150, () => resumeTasks());
+      // Requesters with work outstanding at the restarted actor send it again.
+      at(now + 150, () => {
+        for (const other of Object.values(actors)) {
+          if (!other.pending || other.state === 'down') continue;
+          for (const [id, p] of [...other.pending]) {
+            if (p.to !== a.id) continue;
+            other.pending.delete(id);
+            send(other.id, a.id, p.kind, p.data, { attempt: p.attempt + 1 });
+          }
+        }
+      });
+    }
+
+    function resumeTasks() {
+      if (actors.session.state === 'down' || actors.task.state === 'down') return;
+      for (const [c, j] of Object.entries(journal)) {
+        if (j.done) continue;
+        log('journal', `Session found ${c} unfinished in the journal and restarted it`, c);
+        send('session', 'task', 'start', j.prompt);
+      }
+    }
+
+    // ---------- page wiring ----------
+    function setThread(p) {
+      els.threadCorr = p ? p.corr : null;
+      els.uiTitle = '';
+      els.uiState = p ? 'waiting' : '';
+    }
+    function uiLabel() {
+      if (!els.uiState) return 'client actor';
+      const title = els.uiTitle || 'naming the thread';
+      return els.uiState === 'done' ? `✓ ${title}` : els.uiState === 'streaming' ? 'streaming the answer' : title;
+    }
+
+    function sendPrompt() {
+      const prompt = PROMPTS[promptCount % PROMPTS.length];
+      const corr = `task-${8 + promptCount}`;
+      promptCount++;
+      const data = { corr, prompt };
+      setThread(data);
+      send('ui', 'router', 'prompt', data);
+    }
+
+    const history = [];
+    function log(kind, text, corr) {
+      history.push(`${(now / 1000).toFixed(2)} ${text}${corr ? ' ' + corr : ''}`);
+      logItems.unshift({ kind, text, corr, t: now });
+      logItems.length = Math.min(logItems.length, 9);
+      els.logDirty = true;
+    }
+    function renderLog() {
+      if (!els.logDirty) return;
+      els.logDirty = false;
+      els.log.textContent = '';
+      for (const item of logItems) {
+        const li = document.createElement('li');
+        li.className = `rt-log-${item.kind}`;
+        const time = document.createElement('span');
+        time.className = 'rt-time';
+        time.textContent = `${(item.t / 1000).toFixed(1)} s`;
+        li.append(time, document.createTextNode(item.text + (item.corr ? `  (${item.corr})` : '')));
+        els.log.appendChild(li);
+      }
+    }
+
+    // ---------- rendering ----------
+    function render() {
+      for (const d of DEFS) {
+        const a = actors[d.id];
+        const down = a.state === 'down';
+        a.rect.setAttribute('class', `rt-card${down ? ' rt-down' : a.state === 'busy' ? ' rt-busy' : ''}`);
+        a.subEl.textContent = down
+          ? (a.restartAt > now ? `restarting in ${((a.restartAt - now) / 1000).toFixed(1)} s` : 'waiting for supervisor')
+          : a.state === 'busy' ? `handling ${a.current.kind}`
+          : d.id === 'ui' ? uiLabel() : d.sub;
+        a.subEl.setAttribute('class', down ? 'rt-sub rt-sub-down' : a.state === 'busy' ? 'rt-sub rt-sub-busy' : 'rt-sub');
+        a.slots.forEach((s, i) => {
+          const m = a.mailbox[i];
+          s.box.setAttribute('class', m ? `rt-mdot rt-dot-${m.cls}` : 'rt-mslot');
+          s.flap.style.display = m ? '' : 'none';
+        });
+        a.more.textContent = a.mailbox.length > 5 ? `+${a.mailbox.length - 5}` : '';
+        const handling = a.state === 'busy' ? a.current.kind : null;
+        for (const [n, spans] of Object.entries(a.inSpans)) spans.forEach((sp) => sp.setAttribute('class', n === handling ? 'rt-comp-text rt-comp-hit' : 'rt-comp-text'));
+        const sent = a.lastSent && now - a.lastSent.t < 700 ? a.lastSent.kind : null;
+        for (const [n, spans] of Object.entries(a.outSpans)) spans.forEach((sp) => sp.setAttribute('class', n === sent ? 'rt-comp-text rt-comp-hit' : 'rt-comp-text'));
+        const prog = a.state === 'busy' ? Math.min(1, (now - a.busyStart) / (a.busyEnd - a.busyStart)) : 0;
+        a.bar.setAttribute('width', String(W * prog));
+        a.badge.style.display = a.restarts ? '' : 'none';
+        a.badgeText.textContent = `↻${a.restarts}`;
+      }
+      els.dotLayer.textContent = '';
+      for (const f of inflight) {
+        const u = Math.min(1, (now - f.t0) / (f.t1 - f.t0));
+        const [x, y] = f.edge.at(f.reverse ? 1 - u : u);
+        const env = el('g', { transform: `translate(${x - 8} ${y - 5.5})` }, els.dotLayer);
+        el('rect', { width: 16, height: 11, class: `rt-dot rt-dot-${f.kind}` }, env);
+        el('path', { d: 'M0 0l8 6 8-6', class: 'rt-flap' }, env);
+      }
+      ghosts = ghosts.filter((g) => now - g.t0 < 900);
+      for (const g of ghosts) {
+        const half = 6 + (now - g.t0) / 60;
+        el('rect', { x: g.x - half, y: g.y - half, width: half * 2, height: half * 2, class: 'rt-ghost', opacity: String(1 - (now - g.t0) / 900) }, els.dotLayer);
+      }
+      els.supLines = els.supLines.filter((s) => now - s.t0 < 900);
+      els.supLayer.textContent = '';
+      for (const s of els.supLines) {
+        const A = actors[s.from], B = actors[s.to];
+        el('line', { x1: A.x, y1: A.y, x2: B.x, y2: B.y, class: 'rt-supline', opacity: String(1 - (now - s.t0) / 900) }, els.supLayer);
+      }
+      for (const [k, v] of Object.entries(stats)) els.stats[k].textContent = String(v);
+      renderLog();
+    }
+
+    function advance(target) {
+      while (events.length && events[0].t <= target) {
+        const e = events.shift();
+        now = e.t;
+        e.fn();
+      }
+      now = target;
+    }
+
+    function frame(ts) {
+      const dt = last ? Math.min(100, ts - last) : 16;
+      last = ts;
+      advance(now + dt * speed);
+      render();
+      requestAnimationFrame(frame);
+    }
+
+    els.log = root.querySelector('[data-rt="log"]');
+    els.stats = {};
+    root.querySelectorAll('[data-stat]').forEach((n) => { els.stats[n.dataset.stat] = n; });
+    els.supLines = [];
+    root.querySelector('[data-rt="send"]').addEventListener('click', sendPrompt);
+    root.querySelector('[data-rt="reset"]').addEventListener('click', () => { els.supLines = []; reset(); });
+    speed = 1;
+    root.querySelectorAll('[data-rt-speed]').forEach((b) => b.addEventListener('click', () => {
+      speed = Number(b.dataset.rtSpeed);
+      root.querySelectorAll('[data-rt-speed]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    }));
+
+    reset();
+    requestAnimationFrame(frame);
+
+    // A scripted run for screenshots and demos, enabled with ?runtime-demo in the URL.
+    // ?runtime-demo=4000 fast-forwards the simulation to 4 s, which keeps screenshots deterministic.
+    const params = new URLSearchParams(location.search);
+    if (params.has('runtime-demo')) {
+      // ?prompts=200,500,800 sends several prompts, which makes mailboxes fill up.
+      for (const t of (params.get('prompts') || '200').split(',')) at(Number(t), sendPrompt);
+      // ?crash=coder@2600,session@5000 schedules crashes, and defaults to the coding agent at 2.6 s.
+      for (const item of (params.get('crash') || 'coder@2600').split(',')) {
+        const [id, t] = item.split('@');
+        if (actors[id]) at(Number(t), () => crash(actors[id], 'killed from the page'));
+      }
+      const jump = Number(params.get('runtime-demo'));
+      if (jump > 0) {
+        speed = 0;
+        advance(jump);
+        render();
+        if (params.has('debug')) {
+          const pre = document.createElement('pre');
+          pre.id = 'rt-debug';
+          pre.textContent = history.join('\n');
+          document.body.appendChild(pre);
+        }
+        root.scrollIntoView();
+      }
+    }
+  }
+</script>
+
+<style is:global>
+  .rt-section { padding-block: 56px; border-block: 1px solid var(--rule); background: var(--paper-soft); }
+  .rt-inner { width: min(1400px, calc(100% - 48px)); margin-inline: auto; }
+  .rt-head { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; align-items: end; margin-bottom: 22px; }
+  .rt-head h2 { margin-bottom: 0; font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.04em; }
+  .rt-intro { margin: 0; color: var(--muted); font-size: 0.94rem; }
+  .rt-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; margin-bottom: 14px; }
+  .rt-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .rt-btn, .rt-speed button { min-height: 38px; padding: 0 14px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+  .rt-btn:hover, .rt-speed button:hover { border-color: var(--blue); color: var(--blue); }
+  .rt-primary { border-color: var(--blue); background: var(--blue); color: #fff; }
+  .rt-primary:hover { background: var(--blue-dark); color: #fff; }
+  .rt-speed { display: inline-flex; }
+  .rt-speed button + button { border-left: 0; }
+  .rt-speed button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .rt-btn:focus-visible, .rt-speed button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .rt-stats { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; }
+  .rt-stats div { display: flex; align-items: baseline; gap: 7px; }
+  .rt-stats dt { color: var(--muted); font-size: 0.74rem; }
+  .rt-stats dd { margin: 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rt-stage { border: 1px solid var(--rule); background: var(--paper); }
+  .rt-scroll { overflow-x: auto; }
+  .rt-svg { display: block; width: 100%; min-width: 960px; height: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .rt-hint { margin: 0; padding: 8px 14px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.76rem; }
+  .rt-box { fill: #fbfcfd; stroke: #c9d2da; stroke-dasharray: 5 5; }
+  .rt-boxlabel { fill: var(--muted); font-size: 12px; letter-spacing: 0.02em; }
+  .rt-pill rect { fill: var(--paper); stroke: #c9d2da; }
+  .rt-pill text { fill: var(--muted); font-size: 11.5px; font-weight: 600; }
+  .rt-edge { fill: none; stroke: #cfd7de; stroke-width: 1.6; }
+  .rt-stream { stroke-dasharray: 2 5; stroke-linecap: round; }
+  .rt-card { fill: var(--paper); stroke: #b9c4ce; stroke-width: 1.2; transition: fill 160ms ease, stroke 160ms ease; }
+  .rt-card.rt-busy { stroke: var(--blue); stroke-width: 1.8; }
+  .rt-card.rt-down { fill: #fbeceb; stroke: #b3261e; stroke-width: 1.8; stroke-dasharray: 4 3; }
+  .rt-crashable { cursor: pointer; outline: none; }
+  .rt-crashable:hover .rt-card:not(.rt-down), .rt-crashable:focus-visible .rt-card:not(.rt-down) { stroke: #b3261e; stroke-width: 1.8; }
+  .rt-name { fill: var(--ink); font-size: 13px; font-weight: 650; }
+  .rt-sub { fill: var(--muted); font-size: 10.5px; }
+  .rt-sub-down { fill: #b3261e; font-weight: 600; }
+  .rt-comp { fill: #fafbfc; stroke: #b9c4ce; stroke-width: 1.2; }
+  .rt-comp-text { fill: var(--ink); font-size: 9.5px; }
+  .rt-comp-label { fill: #8a949e; font-size: 8.5px; letter-spacing: 0.06em; }
+  .rt-comp-hit { fill: var(--blue); font-weight: 700; }
+  .rt-mlabel { fill: #8a949e; font-size: 9px; letter-spacing: 0.04em; }
+  .rt-mslot { fill: #fff; stroke: #c9d2da; stroke-width: 1; }
+  .rt-mdot { stroke: none; }
+  .rt-sub-busy { fill: var(--blue); font-weight: 600; }
+  .rt-more { fill: var(--blue); font-size: 10px; font-weight: 700; }
+  .rt-bar { fill: var(--blue); }
+  .rt-badge rect { fill: #b26a00; }
+  .rt-badge text { fill: #fff; font-size: 10px; font-weight: 700; }
+  .rt-dot { stroke: #fff; stroke-width: 1.2; }
+  .rt-flap { fill: none; stroke: #fff; stroke-width: 1.3; stroke-linejoin: round; }
+  .rt-dot-request { fill: var(--blue); }
+  .rt-dot-reply { fill: #2f7d4f; }
+  .rt-dot-stream { fill: #b26a00; }
+  .rt-ghost { fill: none; stroke: #8a949e; stroke-width: 1.5; }
+  .rt-supline { stroke: #b26a00; stroke-width: 2; stroke-dasharray: 6 4; }
+  .rt-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 22px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule); list-style: none; color: var(--muted); font-size: 0.76rem; }
+  .rt-legend li { display: inline-flex; align-items: center; gap: 7px; line-height: 1.2; }
+  .rt-legend svg { display: block; width: auto; height: 12px; flex: none; }
+  .rt-bottom { margin-top: 16px; }
+  .rt-log-wrap { padding: 16px 18px; border: 1px solid var(--rule); background: var(--paper); }
+  .rt-label { margin: 0 0 8px; color: var(--blue); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; }
+  .rt-log { margin: 0; padding: 0; list-style: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; line-height: 1.75; }
+  .rt-log li { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+  .rt-time { display: inline-block; width: 4.6em; color: #9aa4ad; }
+  .rt-log-crash { color: #b3261e !important; }
+  .rt-log-restart { color: #b26a00 !important; }
+  .rt-log-retry { color: var(--blue) !important; }
+  .rt-log-dead { color: #6b737b !important; font-style: italic; }
+  .rt-log-journal, .rt-log-done { color: #2f7d4f !important; }
+  @media (max-width: 760px) {
+    .rt-inner { width: calc(100% - 32px); }
+    .rt-head { grid-template-columns: 1fr; gap: 14px; }
+    .rt-log li { white-space: normal; }
+  }
+</style>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2400" viewBox="0 0 1600 2400" role="img" aria-label="Agents as Actors, a book in progress by Adrian Mircea Nenu and Mingfei Sun">
+  <rect width="1600" height="2400" fill="#f7f8fa"/>
+  <text x="140" y="220" fill="#606b75" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="700" letter-spacing="7">BOOK IN PROGRESS</text>
+  <svg x="140" y="330" width="500" height="519" viewBox="5 4 54 56">
+    <path d="M12 55 32 9l20 46" fill="none" stroke="#171b1f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M22 54 32 31l10 23M26 44.8h12" fill="none" stroke="#171b1f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <g fill="#171b1f"><circle cx="32" cy="31" r="3.6"/><circle cx="26" cy="44.8" r="3.6"/><circle cx="38" cy="44.8" r="3.6"/><circle cx="22" cy="54" r="3.6"/><circle cx="42" cy="54" r="3.6"/></g>
+  </svg>
+  <text font-family="Georgia, 'Times New Roman', serif" font-weight="500" font-size="236" letter-spacing="-9" fill="#171b1f">
+    <tspan x="128" y="1210">Agents</tspan><tspan x="128" y="1440">as Actors</tspan>
+  </text>
+  <text font-family="Georgia, 'Times New Roman', serif" font-size="66" letter-spacing="-1" fill="#171b1f">
+    <tspan x="140" y="1640">Building Reliable AI Agent Runtimes</tspan>
+    <tspan x="140" y="1724">with Supervision, Durable State,</tspan>
+    <tspan x="140" y="1808">and Message Passing</tspan>
+  </text>
+  <rect x="140" y="2080" width="1320" height="4" fill="#171b1f"/>
+  <text x="140" y="2180" fill="#171b1f" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="50" font-weight="600">Adrian Mircea Nenu <tspan fill="#606b75" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="400">and</tspan> Mingfei Sun</text>
+</svg>

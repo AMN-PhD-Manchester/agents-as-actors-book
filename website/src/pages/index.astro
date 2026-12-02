@@ -1,0 +1,133 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RuntimeDemo from '../components/RuntimeDemo.astro';
+
+const repo = 'https://github.com/nenuadrian/agents-as-actors-book';
+const chapters = [
+  { number: 1, title: 'From Agent Loops to Agent Runtimes' },
+  { number: 2, title: 'The Actor Model for Agent Engineers' },
+  { number: 3, title: 'Mapping Agents onto Actors' },
+  { number: 4, title: 'Message Protocols and State Ownership' },
+  { number: 5, title: 'Model Actors and Asynchronous Inference' },
+  { number: 6, title: 'Tool Actors and Capability Boundaries' },
+  { number: 7, title: 'Memory and Context as Actor State' },
+  { number: 8, title: 'Supervision and Failure Recovery' },
+  { number: 9, title: 'The Reliability Mathematics of Supervised Agents' },
+  { number: 10, title: 'Durable Actors and Event Sourcing' },
+  { number: 11, title: 'Side Effects Under Supervision' },
+  { number: 12, title: 'Mailboxes, Backpressure, and Resource Governance' },
+  { number: 13, title: 'Clustering, Sharding, and Virtual Actors' },
+  { number: 14, title: 'Coordination Protocols Inside and Between Agents' },
+  { number: 15, title: 'Learned Routing and Dispatch' },
+  { number: 16, title: 'Adaptive Reasoning Effort and Compute Budgets' },
+  { number: 17, title: 'Tracing and Diagnosing Message-Driven Agents' },
+  { number: 18, title: 'Security, Isolation, and Governance' },
+  { number: 19, title: 'Testing and Benchmarking Agent Runtimes' },
+];
+const parts = [
+  { number: 'I', title: 'Foundations', description: 'The actor model as an execution model for agent systems.', range: [1, 4] },
+  { number: 'II', title: 'Building the Harness', description: 'Model, tool and memory components become actors.', range: [5, 7] },
+  { number: 'III', title: 'Reliability', description: 'Supervision, durable sessions, and safe handling of side effects.', range: [8, 11] },
+  { number: 'IV', title: 'Scale and Coordination', description: 'Flow control, sharding, and coordination protocols.', range: [12, 14] },
+  { number: 'V', title: 'Adaptive Runtimes', description: 'Learning to route work and allocate reasoning effort.', range: [15, 16] },
+  { number: 'VI', title: 'Production', description: 'Tracing, security, and trustworthy runtime benchmarks.', range: [17, 19] },
+];
+---
+<BaseLayout>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="wordmark" href="#top" aria-label="Agents as Actors home">
+        <img class="wordmark-mark" src="/logo.svg" alt="" width="44" height="44" /><span>Agents as Actors</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#book">About</a>
+        <a href="#runtime">Demo</a>
+        <a href="#chapters">Contents</a>
+        <a class="nav-notebooks" href={`${repo}/tree/main/notebooks`}>Notebooks <span aria-hidden="true">↗</span></a>
+        <a class="nav-github" href={repo} aria-label="View the project on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.76-.24.76-.53v-2.08c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.11.08 1.69 1.14 1.69 1.14.99 1.69 2.59 1.2 3.22.92.1-.72.39-1.2.7-1.48-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.44 3.04-1.15 3.04-1.15.61 1.54.23 2.68.12 2.96.72.78 1.14 1.78 1.14 3.01 0 4.29-2.61 5.23-5.1 5.5.4.35.75 1.03.75 2.08v3.08c0 .3.2.64.77.53A11.1 11.1 0 0 0 12 .9Z"/></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero page-width">
+      <div class="hero-grid">
+        <div class="hero-title">
+          <p class="section-label hero-status">Book in progress</p>
+          <h1>Agents<br />as Actors</h1>
+          <p class="hero-authors"><a href="https://nenuadrian.com/">Adrian Mircea Nenu</a> <em>and</em> <a href="https://mingfeisun.github.io/">Mingfei Sun</a></p>
+        </div>
+        <div class="hero-copy">
+          <p class="subtitle">Building reliable AI agent runtimes with supervision, durable state, and message passing.</p>
+          <p>When agents run for hours, call unreliable tools, and share limited model capacity, the harness becomes a concurrent runtime. This book shows how actor-system ideas can help engineers build that runtime.</p>
+          <div class="hero-links">
+            <a class="underlined-link" href={`${repo}/tree/main/notebooks`}>Browse the notebooks</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="book-section page-width" id="book">
+      <div class="book-copy">
+        <p>Most agents start as a loop around a model call. Production systems need to manage long-running tasks, slow tools, shared model capacity, concurrent sessions, and failures that happen after real-world changes have already been made.</p>
+        <p><em>Agents as Actors</em> builds a reference runtime around private state, asynchronous messages, supervision, durable sessions, and explicit effect handling. It also shows where the actor analogy has limits.</p>
+      </div>
+      <dl class="topics-list">
+        <div><dt>Supervision</dt><dd>Contain failures and recover in a controlled way.</dd></div>
+        <div><dt>Durability</dt><dd>Keep sessions resumable across process restarts.</dd></div>
+        <div><dt>Protocols</dt><dd>Make ownership, messages, and side effects explicit.</dd></div>
+      </dl>
+    </section>
+
+    <RuntimeDemo />
+
+    <section class="chapters-section page-width" id="chapters">
+      <div class="outline-heading">
+        <h2>Chapter-by-chapter outline.</h2>
+      </div>
+      <div class="part-list">
+        {parts.map((part) => (
+          <section class="part-row">
+            <div class="part-intro">
+              <p class="part-number">PART {part.number}</p>
+              <h3>{part.title}</h3>
+              <p>{part.description}</p>
+            </div>
+            <ol class="chapter-list">
+              {chapters.filter((chapter) => chapter.number >= part.range[0] && chapter.number <= part.range[1]).map((chapter) => (
+                <li>
+                  <span class="chapter-number">{String(chapter.number).padStart(2, '0')}</span>
+                  <span class="chapter-title">{chapter.title}</span>
+                  <a
+                    href={`https://colab.research.google.com/github/nenuadrian/agents-as-actors-book/blob/main/notebooks/chapter-${String(chapter.number).padStart(2, '0')}.ipynb`}
+                    aria-label={`Open Chapter ${chapter.number} notebook`}
+                    title="Open chapter notebook"
+                  >Notebook <span aria-hidden="true">↗</span></a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </section>
+
+    <section class="notebooks-section page-width" id="notebooks">
+      <div class="notebooks-copy">
+        <h2>Notebooks</h2>
+        <p>Each chapter has an early draft of a small Python lab. The examples follow a ticket-to-patch agent as its runtime gains actors, protocols, supervision, and durable state.</p>
+      </div>
+      <div class="notebooks-links">
+        <a class="primary-link" href={`${repo}/tree/main/notebooks`}>Browse notebooks on GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="wordmark" href="#top"><img class="wordmark-mark" src="/logo.svg" alt="" width="44" height="44" /><span>Agents as Actors</span></a>
+      <a href={repo}>Source on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+</BaseLayout>

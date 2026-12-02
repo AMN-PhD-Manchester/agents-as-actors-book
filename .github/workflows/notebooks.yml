@@ -1,0 +1,82 @@
+name: Run changed notebooks
+
+on:
+  push:
+    paths:
+      - "notebooks/*.ipynb"
+      - ".github/workflows/notebooks.yml"
+  pull_request:
+    paths:
+      - "notebooks/*.ipynb"
+      - ".github/workflows/notebooks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  execute:
+    name: Execute changed notebooks (Python 3.11)
+    runs-on: ubuntu-latest
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      BEFORE_SHA: ${{ github.event.before }}
+      PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PUSH_SHA: ${{ github.sha }}
+
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Install notebook runtime
+        run: python -m pip install nbconvert ipykernel -r requirements.txt
+
+      - name: Find changed notebooks
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            changed_files="$(git diff --name-only --diff-filter=ACMRT "$PR_BASE_SHA...$PR_HEAD_SHA" -- 'notebooks/*.ipynb' '.github/workflows/notebooks.yml')"
+          elif [[ "$BEFORE_SHA" == "0000000000000000000000000000000000000000" ]]; then
+            changed_files=".github/workflows/notebooks.yml"
+          else
+            changed_files="$(git diff --name-only --diff-filter=ACMRT "$BEFORE_SHA" "$PUSH_SHA" -- 'notebooks/*.ipynb' '.github/workflows/notebooks.yml')"
+          fi
+
+          if printf '%s\n' "$changed_files" | grep -Fxq '.github/workflows/notebooks.yml'; then
+            changed="$(git ls-files 'notebooks/*.ipynb')"
+          else
+            changed="$(printf '%s\n' "$changed_files" | grep -E '^notebooks/.*\.ipynb$' || true)"
+          fi
+
+          printf '%s\n' "$changed" | sed '/^[[:space:]]*$/d' > "$RUNNER_TEMP/changed-notebooks.txt"
+          if [[ -s "$RUNNER_TEMP/changed-notebooks.txt" ]]; then
+            echo "Notebooks to execute:"
+            cat "$RUNNER_TEMP/changed-notebooks.txt"
+          else
+            echo "No changed notebooks to execute."
+          fi
+
+      - name: Execute changed notebooks
+        run: |
+          if [[ ! -s "$RUNNER_TEMP/changed-notebooks.txt" ]]; then
+            echo "Skipping notebook execution."
+            exit 0
+          fi
+
+          mkdir -p "$RUNNER_TEMP/executed-notebooks"
+          while IFS= read -r notebook; do
+            echo "Executing $notebook"
+            jupyter nbconvert \
+              --to notebook \
+              --execute "$notebook" \
+              --output "$(basename "$notebook")" \
+              --output-dir "$RUNNER_TEMP/executed-notebooks" \
+              --ExecutePreprocessor.kernel_name=python3 \
+              --ExecutePreprocessor.timeout=600
+          done < "$RUNNER_TEMP/changed-notebooks.txt"

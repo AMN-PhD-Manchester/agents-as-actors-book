@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="180" viewBox="0 0 1280 180" role="img" aria-label="Agents as Actors">
+  <rect x="0.5" y="0.5" width="1279" height="179" fill="#f7f8fa" stroke="#dfe4e8"/>
+  <svg x="64" y="26" width="116" height="128" viewBox="5 4 54 56">
+    <path d="M12 55 32 9l20 46" fill="none" stroke="#171b1f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M22 54 32 31l10 23M26 44.8h12" fill="none" stroke="#171b1f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <g fill="#171b1f">
+      <circle cx="32" cy="31" r="3.6"/><circle cx="26" cy="44.8" r="3.6"/><circle cx="38" cy="44.8" r="3.6"/>
+      <circle cx="22" cy="54" r="3.6"/><circle cx="42" cy="54" r="3.6"/>
+    </g>
+  </svg>
+  <text x="212" y="112" fill="#171b1f" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="700" letter-spacing="-2">Agents as Actors</text>
+</svg>
