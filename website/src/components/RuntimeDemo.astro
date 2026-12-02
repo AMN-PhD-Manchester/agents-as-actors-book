@@ -85,7 +85,7 @@
       <p class="rt-sr" aria-live="polite" data-rt="announce"></p>
     </div>
 
-    <div class="rt-bottom">
+    <div class="rt-bottom" data-rt="bottom" hidden>
       <div class="rt-panel">
         <p class="rt-label" id="rt-convo-label">Conversation</p>
         <ol class="rt-feed rt-convo" data-rt="convo" aria-labelledby="rt-convo-label" tabindex="0"></ol>
@@ -1709,6 +1709,7 @@
     }
 
     function reset() {
+      els.bottom.hidden = true;
       rt = createRuntime({ hop, seed: 7 });
       seen = 0;
       supLines = [];
@@ -1728,6 +1729,7 @@
       requestAnimationFrame(frame);
     }
 
+    els.bottom = section.querySelector('[data-rt="bottom"]');
     els.convo = section.querySelector('[data-rt="convo"]');
     els.log = section.querySelector('[data-rt="log"]');
     els.announce = section.querySelector('[data-rt="announce"]');
@@ -1736,7 +1738,10 @@
     els.overload = section.querySelector('[data-rt="overload"]');
     els.stats = {};
     section.querySelectorAll('[data-stat]').forEach((node) => { els.stats[node.dataset.stat] = node; });
-    els.run.addEventListener('click', () => { if (!rt.submit()) rt.resume(); });
+    els.run.addEventListener('click', () => {
+      els.bottom.hidden = false;
+      if (!rt.submit()) rt.resume();
+    });
     els.ack.addEventListener('click', () => rt.loseNextAck(!(rt.staging.loseNextAck || rt.tracker.loseNextAck)));
     els.overload.addEventListener('click', () => rt.overload(!(rt.providers.main.failNext > 0)));
     section.querySelector('[data-rt="reset"]').addEventListener('click', reset);
@@ -1755,7 +1760,10 @@
     if (params.has('runtime-demo')) {
       const full = (name) => (name.startsWith('/') ? name : name.startsWith('TICKET-') ? `/sessions/${name}`
         : name === 'main' || name === 'small' ? `/models/${name}` : TOOL_INDEX[name] !== undefined ? `/tools/${name}` : `/${name}`);
-      rt.at(Number(params.get('run') || 200), () => rt.submit());
+      rt.at(Number(params.get('run') || 200), () => {
+        els.bottom.hidden = false;
+        rt.submit();
+      });
       if (params.has('ack')) rt.at(Number(params.get('ack')), () => rt.loseNextAck(true));
       if (params.has('overload')) rt.at(Number(params.get('overload')), () => rt.overload(true));
       for (const item of (params.get('crash') || '').split(',').filter(Boolean)) {
@@ -1906,10 +1914,11 @@
   .rt-pulse-up { fill: #b26a00; }
   .rt-supline { stroke: #b26a00; stroke-width: 2; stroke-dasharray: 6 4; }
 
-  .rt-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 18px; margin: 0 0 18px; padding: 0; list-style: none; color: var(--muted); font-size: 0.74rem; }
+  .rt-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 0 0 18px; padding: 0; list-style: none; color: var(--muted); font-size: 0.74rem; }
   .rt-legend li { display: inline-flex; align-items: center; gap: 7px; line-height: 1.2; }
   .rt-legend svg { display: block; width: auto; height: 12px; flex: none; }
   .rt-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  .rt-bottom[hidden] { display: none; }
   .rt-panel { min-width: 0; padding: 14px 16px; border: 1px solid var(--rule); background: var(--paper); }
   .rt-label { margin: 0 0 8px; color: var(--ink); font-size: 0.82rem; font-weight: 650; }
   .rt-feed { height: 18.5rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; line-height: 1.7; }
