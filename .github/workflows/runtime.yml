@@ -1,0 +1,43 @@
+name: Test the reference runtime
+
+on:
+  push:
+    paths:
+      - "runtime/**"
+      - ".github/workflows/runtime.yml"
+  pull_request:
+    paths:
+      - "runtime/**"
+      - ".github/workflows/runtime.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Runtime tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: runtime
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python ${{ matrix.python }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install the runtime with its extras
+        run: python -m pip install -e ".[dev,anthropic,openai,otel,mcp]"
+
+      - name: Run the tests
+        run: python -m pytest -q
+
+      - name: Run a fault campaign on virtual time
+        run: agents-as-actors simulate --seeds 200 --faults 5

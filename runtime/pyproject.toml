@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agents-as-actors"
+version = "0.1.0"
+description = "An actor runtime for AI agents, with supervision, durable sessions and safe side effects"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Adrian Mircea Nenu" }, { name = "Mingfei Sun" }]
+dependencies = ["textual>=8"]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=2"]
+openai = ["openai>=3"]
+otel = ["opentelemetry-sdk>=1.30", "opentelemetry-exporter-otlp-proto-http>=1.30"]
+mcp = ["mcp>=2"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+agents-as-actors = "agents_as_actors.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

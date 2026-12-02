@@ -12,17 +12,26 @@
           <p>
             This is the runtime the book builds, with the supervisors, actors and names you will find in its console. A
             coding agent reads auth.py and its test, runs the tests, writes the fix, asks a reviewer sub-agent to check it,
-            deploys to staging and comments on the ticket, while a small model names the thread.
+            deploys to staging and, once a person approves it, comments on the ticket, while a small model names the thread
+            and summarises the earlier steps when the context grows long.
           </p>
           <p>
             The video records the real terminal console, about two and a half minutes long, as the model is overloaded,
-            staging and the ticket tracker each lose an acknowledgement and the agent's session is crashed, and the runtime
-            recovers from each of them without repeating the deployment or the comment.
+            the context is compacted, staging and the ticket tracker each lose an acknowledgement, the agent's session is
+            crashed and a person approves the comment, and the runtime recovers from each fault without repeating the
+            deployment or the comment.
           </p>
           <p>
             The simulation below runs the runtime in your browser. Run the ticket, then crash an actor, lose an
             acknowledgement or overload the model, and watch the journal and the effect ledger keep the deployment and the
             comment to one each. A scripted model stands in for the real ones, as it does by default in the runtime.
+          </p>
+          <p class="rt-code">
+            <a class="rt-badge" href="https://github.com/nenuadrian/agents-as-actors-book/tree/main/runtime"
+               aria-label="The runtime's code on GitHub">
+              <span class="rt-badge-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.76-.24.76-.53v-2.08c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.11.08 1.69 1.14 1.69 1.14.99 1.69 2.59 1.2 3.22.92.1-.72.39-1.2.7-1.48-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.44 3.04-1.15 3.04-1.15.61 1.54.23 2.68.12 2.96.72.78 1.14 1.78 1.14 3.01 0 4.29-2.61 5.23-5.1 5.5.4.35.75 1.03.75 2.08v3.08c0 .3.2.64.77.53A11.1 11.1 0 0 0 12 .9Z"/></svg>GitHub</span>
+              <span class="rt-badge-label">The runtime's code <span aria-hidden="true">↗</span></span>
+            </a>
           </p>
         </div>
         <div class="rt-video-frame">
@@ -1799,6 +1808,14 @@
   .rt-intro { color: var(--muted); font-size: 0.94rem; }
   .rt-intro p { margin: 0 0 12px; }
   .rt-intro p:last-child { margin-bottom: 0; }
+  .rt-intro .rt-code { margin-top: 22px; text-align: center; }
+  .rt-badge { display: inline-flex; align-items: stretch; border: 1px solid var(--accent); font-size: 0.8rem; font-weight: 650;
+    line-height: 1; text-decoration: none; }
+  .rt-badge-mark { display: inline-flex; align-items: center; gap: 7px; padding: 9px 11px; background: var(--accent); color: #fff; }
+  .rt-badge-mark svg { width: 15px; height: 15px; fill: currentColor; }
+  .rt-badge-label { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; background: var(--paper); color: var(--accent); }
+  .rt-badge:hover .rt-badge-mark { background: var(--accent-dark); }
+  .rt-badge:hover .rt-badge-label { color: var(--accent-dark); }
   .rt-video-frame { padding: 10px; border: 1px solid var(--rule); background: var(--paper); box-shadow: 0 14px 36px rgba(23, 27, 31, 0.09); }
   .rt-video { display: block; width: 100%; height: auto; background: var(--paper-soft); }
   .rt-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; margin-bottom: 14px; }

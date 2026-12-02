@@ -1,12 +1,23 @@
 # Agents as Actors
 
-[![Run notebook checks](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/notebooks.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/notebooks.yml) [![Build and deploy website](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/deploy-site.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/deploy-site.yml)
+[![Run notebook checks](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/notebooks.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/notebooks.yml) [![Build and deploy website](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/deploy-site.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/deploy-site.yml) [![Test the reference runtime](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/runtime.yml/badge.svg?branch=main)](https://github.com/nenuadrian/agents-as-actors-book/actions/workflows/runtime.yml)
 
 Building reliable AI agent runtimes with supervision, durable state, and message passing.
 
 <img src="assets/cover.png" alt="Agents as Actors, a book in progress by Adrian Mircea Nenu and Mingfei Sun" width="300">
 
 This repository accompanies *Agents as Actors*, a book in progress by Adrian Mircea Nenu and Mingfei Sun. The chapter notebooks are early drafts that build intuition through small, runnable Python models of the runtime ideas in the book.
+
+## Reference runtime
+
+[`runtime/`](runtime) holds the reference runtime that the book builds chapter by chapter, a working prototype in Python that runs the book's ticket agent end to end on an actor kernel. It supervises each part, journals each decision, keeps side effects to one per key, asks a person before risky tool calls, reads untrusted tickets in quarantine, and comes with a terminal console for watching it work and breaking it on purpose, along with a simulator that runs it on virtual time under seeded faults. Its [README](runtime/README.md) shows how to run it on a scripted model, on Claude or on an OpenAI-compatible model.
+
+```sh
+cd runtime
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+agents-as-actors console
+```
 
 
 ## Chapter notebooks
