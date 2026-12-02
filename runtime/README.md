@@ -20,7 +20,7 @@ In the map below, each box sits inside the supervisor that restarts it, boxes wi
 | Approvals | `agent/approvals.py` | An actor that stands in for the people who approve risky tool calls, holding each request until someone answers, with each answer journalled so a restarted session does not ask again, and with tainted calls left for a person even under automatic approval |
 | Quarantine | `agent/quarantine.py` | The dual-LLM pattern as an actor, which reads a ticket from outside the team with a model that holds no tools and passes on a few checked fields, so the session starts from text the outsider did not write |
 | Journal and effect ledger | `agent/journal.py`, `agent/effects.py` | An append-only event log per task in SQLite, and idempotency keys with reconciliation when an acknowledgement is lost |
-| Agent session | `agent/session.py` | The agent loop as an actor, which journals each decision before acting on it, resumes after a crash without asking the model again for steps it already took, accepts steering mid-task, keeps to step and token budgets, compacts its context into a journalled summary once it grows past a limit, carries a taint from untrusted input to each side effect and to its sub-agents, and runs sub-agents that restart and resume under a dedicated supervisor |
+| Agent session | `agent/session.py` | The agent loop as an actor, which journals each decision before acting on it, resumes after a crash without asking the model again for steps it already took, accepts steering mid-task, keeps to step and token budgets, compacts its context into a journalled summary once it grows past a limit, passes a taint from untrusted input on to each side effect and to its sub-agents, and runs sub-agents that restart and resume under a dedicated supervisor |
 | Ticket agent | `app/` | The coder, the reviewer sub-agent and the small model wired together, a small repository to fix, a staging environment that deduplicates by key, and a ticket tracker that does not |
 | Console | `console/app.py` | A Textual console with the conversation, the reply being streamed, approval prompts, the live actor tree, mailboxes and restarts, and the runtime's events, which it receives through a dedicated actor |
 | Tracing | `telemetry.py` | OpenTelemetry export that follows the GenAI semantic conventions, built as one more subscriber to the event bus |
@@ -132,7 +132,7 @@ The simulator runs the whole runtime on an event loop whose clock jumps to the n
 
 Press `r` to run the ticket, or `i` for the outsider's ticket. While it runs, select an actor in the tree with the arrow keys and press `c` to crash it. The reply being written shows under the conversation, and when a tool call waits for approval, press `y` to approve or `n` to decline.
 
-- Crashing `TICKET-42` restarts the session, which replays its journal and carries on from the last recorded step. Staging and the tracker each still see one change.
+- Crashing `TICKET-42` restarts the session, which replays its journal and continues from the last recorded step. Staging and the tracker each still see one change.
 - Crashing `models/main` fails the call in flight. The session crashes in turn, its supervisor restarts it, and it asks again.
 - Pressing `a` makes staging and the tracker apply their next change and then lose the acknowledgement. The effect ledger finds the change by its key, so neither is repeated, even though the tracker would happily accept a duplicate comment.
 - Pressing `o` overloads the main model for two calls, and the model actor retries with backoff.
