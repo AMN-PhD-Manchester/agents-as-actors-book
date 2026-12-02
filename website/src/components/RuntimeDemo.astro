@@ -1,615 +1,1790 @@
 ---
-// Interactive demo of one request flowing through an actor runtime.
-// Everything is simulated in the browser, deterministically, with no network calls.
+// Interactive demo of the book's reference runtime fixing one ticket. It has the runtime's actor tree, journal and
+// effect ledger, named as in the runtime and its console, and it runs as a deterministic simulation in
+// the browser with no network calls.
 ---
 <section class="rt-section" id="runtime" aria-labelledby="rt-heading">
   <div class="rt-inner">
     <div class="rt-head">
-      <div>
-        <p class="section-label">Try it</p>
-        <h2 id="rt-heading">One request through an actor runtime</h2>
+      <h2 id="rt-heading">The book's runtime</h2>
+      <div class="rt-head-body">
+        <div class="rt-intro">
+          <p>
+            This is the runtime the book builds, with the supervisors, actors and names you will find in its console. A
+            coding agent reads auth.py and its test, runs the tests, writes the fix, asks a reviewer sub-agent to check it,
+            deploys to staging and comments on the ticket, while a small model names the thread.
+          </p>
+          <p>
+            The video records the real terminal console, about two and a half minutes long, as the model is overloaded,
+            staging and the ticket tracker each lose an acknowledgement and the agent's session is crashed, and the runtime
+            recovers from each of them without repeating the deployment or the comment.
+          </p>
+          <p>
+            The simulation below runs the runtime in your browser. Run the ticket, then crash an actor, lose an
+            acknowledgement or overload the model, and watch the journal and the effect ledger keep the deployment and the
+            comment to one each. A scripted model stands in for the real ones, as it does by default in the runtime.
+          </p>
+        </div>
+        <div class="rt-video-frame">
+          <video class="rt-video" id="video" controls preload="none" playsinline poster="/media/demo-poster.png"
+            width="1920" height="1080" aria-label="A recording of the reference runtime's terminal console fixing the ticket">
+            <source src="/media/demo.mp4" type="video/mp4" />
+            <a href="/media/demo.mp4">Download the video</a>
+          </video>
+        </div>
       </div>
-      <p class="rt-intro">
-        Send a prompt and follow it from the chat window through a router and a session's supervision tree, out to two shared
-        model pools and back as a stream of tokens. Click an actor to crash it, and watch its supervisor restart it while the
-        work carries on from where the journal left it.
-      </p>
     </div>
 
     <div class="rt-controls">
       <div class="rt-buttons">
-        <button type="button" class="rt-btn rt-primary" data-rt="send">Send a prompt</button>
+        <button type="button" class="rt-btn rt-primary" data-rt="run">Run the ticket</button>
+        <button type="button" class="rt-btn" data-rt="ack" aria-pressed="false">Lose the next acknowledgement</button>
+        <button type="button" class="rt-btn" data-rt="overload" aria-pressed="false">Overload the model</button>
         <button type="button" class="rt-btn" data-rt="reset">Reset</button>
         <div class="rt-speed" role="group" aria-label="Simulation speed">
           <button type="button" data-rt-speed="0.5">Slow</button>
           <button type="button" data-rt-speed="1" aria-pressed="true">Normal</button>
-          <button type="button" data-rt-speed="2">Fast</button>
+          <button type="button" data-rt-speed="2.5">Fast</button>
         </div>
       </div>
       <dl class="rt-stats">
         <div><dt>Messages</dt><dd data-stat="messages">0</dd></div>
         <div><dt>Restarts</dt><dd data-stat="restarts">0</dd></div>
-        <div><dt>Retries</dt><dd data-stat="retries">0</dd></div>
-        <div><dt>Dead letters</dt><dd data-stat="dead">0</dd></div>
-        <div><dt>Duplicate edits stopped</dt><dd data-stat="dupes">0</dd></div>
+        <div><dt>Model retries</dt><dd data-stat="retries">0</dd></div>
+        <div><dt>Steps replayed</dt><dd data-stat="replayed">0</dd></div>
+        <div><dt>Effects found by key</dt><dd data-stat="found">0</dd></div>
       </dl>
     </div>
 
     <div class="rt-stage">
+      <p class="rt-swipe">Swipe the diagram sideways to see all of the runtime.</p>
       <div class="rt-scroll">
-        <svg class="rt-svg" viewBox="0 0 1200 650" role="group" aria-label="Actor runtime diagram. Actors can be crashed with Enter or a click."></svg>
+        <svg class="rt-svg" viewBox="0 0 1200 650" role="group" aria-label="The runtime's actor tree, journal, effect ledger and the systems outside it. Actors that can be crashed are buttons, reached with Tab, and Enter crashes them."></svg>
       </div>
       <ul class="rt-legend" aria-label="Legend">
-        <li><svg viewBox="0 0 18 13" class="rt-legend-env" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-dot rt-dot-request" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>request</li>
-        <li><svg viewBox="0 0 18 13" class="rt-legend-env" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-dot rt-dot-reply" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>reply</li>
-        <li><svg viewBox="0 0 18 13" class="rt-legend-env" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-dot rt-dot-stream" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>token sent to the client</li>
-        <li><svg viewBox="0 0 40 12" class="rt-legend-wide" aria-hidden="true"><rect x="1" y="2.5" width="10" height="7" class="rt-mdot rt-dot-request" /><path d="M1 2.5l5 3.8 5-3.8" class="rt-flap" /><rect x="14" y="2.5" width="10" height="7" class="rt-mdot rt-dot-reply" /><path d="M14 2.5l5 3.8 5-3.8" class="rt-flap" /><rect x="27" y="2.5" width="10" height="7" class="rt-mslot" /></svg>mailbox, messages waiting their turn</li>
-        <li><svg viewBox="0 0 40 12" class="rt-legend-wide" aria-hidden="true"><rect x="0" y="8" width="26" height="3" class="rt-bar" /></svg>handling one message</li>
-        <li><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" fill="#b26a00" /><text x="10" y="14" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">↻</text></svg>restarts</li>
-        <li><svg viewBox="0 0 24 14" class="rt-legend-wide" aria-hidden="true"><rect x="1" y="1" width="22" height="12" class="rt-card rt-down" /></svg>crashed</li>
+        <li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" class="rt-dot-sup" /></svg>actor</li>
+        <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" class="rt-store" /></svg>durable state</li>
+        <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" class="rt-outside" /></svg>outside the process</li>
+        <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-request" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>request</li>
+        <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-reply" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>reply</li>
+        <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-error" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>error</li>
+        <li><svg viewBox="0 0 40 12" aria-hidden="true"><rect x="1" y="2.5" width="10" height="7" class="rt-mdot rt-env-request" /><rect x="14" y="2.5" width="10" height="7" class="rt-mdot rt-env-step" /><rect x="27" y="2.5" width="10" height="7" class="rt-mslot" /></svg>mailbox, messages waiting their turn</li>
+        <li><svg viewBox="0 0 30 12" aria-hidden="true"><rect x="0" y="8" width="22" height="3" class="rt-bar" /></svg>handling one message</li>
+        <li><svg viewBox="0 0 26 14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" class="rt-badge-box" /><text x="13" y="10.5" text-anchor="middle" class="rt-badge-text">↻1</text></svg>restarts</li>
+        <li><svg viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" class="rt-card rt-down" /></svg>crashed or restarting</li>
       </ul>
-      <p class="rt-hint">Each actor takes one message at a time from its mailbox. Crash the coding agent while it waits for the strong model, or crash the whole session, and read the event log.</p>
+      <p class="rt-hint">
+        Each actor takes one message at a time from its mailbox. Click an actor, or press Enter on it, to crash it, as c does
+        in the console, and the first three buttons match its r, a and o keys. Try crashing task-8 just after it deploys, or
+        main while it answers, and then read the runtime events.
+      </p>
+      <p class="rt-sr" aria-live="polite" data-rt="announce"></p>
     </div>
 
     <div class="rt-bottom">
-      <div class="rt-log-wrap">
-        <p class="rt-label">Event log</p>
-        <ol class="rt-log" data-rt="log"></ol>
+      <div class="rt-panel">
+        <p class="rt-label" id="rt-convo-label">Conversation</p>
+        <ol class="rt-feed rt-convo" data-rt="convo" aria-labelledby="rt-convo-label" tabindex="0"></ol>
+      </div>
+      <div class="rt-panel">
+        <p class="rt-label" id="rt-log-label">Runtime events</p>
+        <ol class="rt-feed rt-log" data-rt="log" aria-labelledby="rt-log-label" tabindex="0"></ol>
       </div>
     </div>
   </div>
 </section>
 
 <script>
-  const SVGNS = 'http://www.w3.org/2000/svg';
-  const root = document.querySelector('.rt-section');
-  if (root) init(root);
+  // <sim>
+  // The simulation, kept free of the DOM so that it also runs under node for tests. It follows the reference
+  // runtime's kernel with its supervision and mailboxes, the agent session's journal and replay, the model actor's
+  // retries, the tool actors' effect classes, and the effect ledger's keys and lookups.
 
-  function init(root) {
-    const svg = root.querySelector('.rt-svg');
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const W = 132, H = 62, HW = W / 2, HH = H / 2;
+  const TICKET = 'Fix the missing null check in auth.py';
+  const AUTH_PY = '"""User lookup for the login service."""\n\n\ndef load_user(user):\n    return user.name\n';
+  const TEST_AUTH_PY = 'import unittest\nfrom types import SimpleNamespace\n\nfrom auth import load_user\n\n\n'
+    + 'class LoadUserTest(unittest.TestCase):\n    def test_returns_the_name(self):\n'
+    + '        self.assertEqual(load_user(SimpleNamespace(name="ada")), "ada")\n\n'
+    + '    def test_missing_user_returns_none(self):\n        self.assertIsNone(load_user(None))\n';
+  const TOOLS = [
+    { name: 'read_file', effect: 'pure' },
+    { name: 'write_file', effect: 'idempotent' },
+    { name: 'run_tests', effect: 'pure' },
+    { name: 'deploy_to_staging', effect: 'compensable', service: 'staging' },
+    { name: 'comment_on_ticket', effect: 'irreversible', service: 'tracker' },
+  ];
+  const FINISHED = ['done', 'failed', 'stopped', 'refused', 'cancelled'];
+  // Simulated milliseconds. Handling costs make each message visible as it leaves the mailbox.
+  const COST = { Step: 100, PipeResult: 200, RunTask: 240, Complete: 120, Invoke: 160, StartChild: 180 };
+  const WORK = { read_file: 240, write_file: 300, run_tests: 800, staging: 420, tracker: 360, lookup: 160 };
+  const LATENCY = { main: 750, small: 550 };
+  const RESTART_MS = 700;
+  const LOST_NOTICE_MS = 350;
+  const STRATEGY = { max: 5, within: 10000 };
 
-    // accepts and sends list each actor's message protocol, shown in a compartment under the actor.
-    const DEFS = [
-      { id: 'ui', name: 'Chat UI', sub: 'client actor', x: 90, y: 290, sup: null, accepts: ['title', 'token', 'done'], sends: ['prompt'] },
-      { id: 'router', name: 'Router', sub: 'routes by thread', x: 250, y: 290, sup: 'runtime', accepts: ['prompt'], sends: ['route'] },
-      { id: 'session', name: 'Session', sub: 'thread supervisor', x: 410, y: 290, sup: 'runtime', accepts: ['route'], sends: ['start'] },
-      { id: 'task', name: 'Task', sub: 'orchestrator', x: 570, y: 290, sup: 'session', accepts: ['start', 'title', 'fixed'], sends: ['summarise', 'fix', 'title', 'token', 'done'] },
-      { id: 'title', name: 'Title agent', sub: 'names the thread', x: 740, y: 90, sup: 'session', accepts: ['summarise', 'generated'], sends: ['generate', 'title'] },
-      { id: 'coder', name: 'Coding agent', sub: 'plans the fix', x: 740, y: 290, sup: 'session', accepts: ['fix', 'generated', 'edited', 'passed', 'verdict'], sends: ['generate', 'edit', 'run', 'review', 'fixed'] },
-      { id: 'judge', name: 'Judge', sub: 'checks the result', x: 740, y: 500, sup: 'session', accepts: ['review'], sends: ['verdict'] },
-      { id: 'editor', name: 'Editor tool', sub: 'edits files', x: 905, y: 140, sup: 'session', accepts: ['edit'], sends: ['edited'] },
-      { id: 'tests', name: 'Test runner', sub: 'runs the tests', x: 905, y: 250, sup: 'session', accepts: ['run'], sends: ['passed'] },
-      { id: 'fast', name: 'Fast model', sub: 'small and cheap', x: 1090, y: 90, sup: 'runtime', accepts: ['generate'], sends: ['generated'] },
-      { id: 'strong', name: 'Strong model', sub: 'large and careful', x: 1090, y: 500, sup: 'runtime', accepts: ['generate'], sends: ['generated'] },
-    ];
-    const LINE = 11;
-    // The compartment lists accepted messages in the left column and sent ones in the right, one per row.
-    for (const d of DEFS) {
-      d.compRows = Math.max(d.accepts.length, d.sends.length);
-      d.compH = (d.compRows + 1) * LINE + 10;
+  function fault(name, message) {
+    const error = new Error(message);
+    error.name = name;
+    return error;
+  }
+  function explain(error) {
+    return `${error.name} (${error.message})`;
+  }
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ----- the scripted models, after app/policies.py -----
+
+  function modelReply(text, toolCalls = []) {
+    return { text, tool_calls: toolCalls, provider: '' };
+  }
+  function exchangesOf(transcript) {
+    const results = {};
+    for (const entry of transcript) if (entry.role === 'tool') for (const r of entry.results) results[r.id] = r;
+    const out = [];
+    for (const entry of transcript) {
+      if (entry.role === 'assistant') for (const call of entry.tool_calls || []) out.push([call, results[call.id] || null]);
     }
-    const SESSION_CHILDREN = ['task', 'title', 'coder', 'judge', 'editor', 'tests'];
-    const COST = { ui: 80, router: 140, session: 140, task: 200, title: 240, coder: 280, judge: 480, editor: 380, tests: 800, fast: 600, strong: 1400 };
-    const PROMPTS = [
-      { text: 'Fix the missing null check in auth.py', title: 'Null check in auth.py',
-        tokens: ['Added a guard for a missing user in load_user', ', with a regression test', ', and the full suite passes.'] },
-      { text: 'Add a test for the login timeout', title: 'Login timeout test',
-        tokens: ['Added a test that expires the session after thirty minutes', ' and checks the redirect', '. All tests pass.'] },
-      { text: 'Speed up the slow user search', title: 'Faster user search',
-        tokens: ['Added an index on users.email', ' and cached the lookup', ', and search now runs in under 40 ms.'] },
-    ];
-    // Requests are closed by a matching reply, or (for forwarders) once the receiver has processed them.
-    const REPLY_OF = { summarise: 'title', fix: 'fixed', generate: 'generated', edit: 'edited', run: 'passed', review: 'verdict' };
-    const ACK_ON_PROCESS = new Set(['prompt', 'route', 'start']);
-
-    let actors, edges, now, events, inflight, ghosts, flashes, stats, logItems, msgSeq, journal, appliedEdits, promptCount, speed, last;
-    const els = {};
-
-    // ---------- geometry ----------
-    // Edges meet the actor's outline, which includes the protocol compartment below the card.
-    function anchor(a, tx, ty) {
-      const dx = tx - a.x, dy = ty - a.y;
-      const below = HH + (a.compH || 0);
-      const sx = dx ? HW / Math.abs(dx) : Infinity;
-      const sy = dy > 0 ? below / dy : dy < 0 ? HH / -dy : Infinity;
-      const s = Math.min(sx, sy);
-      return [a.x + dx * s, a.y + dy * s];
-    }
-    function polyline(points) {
-      const segs = [];
-      let total = 0;
-      for (let i = 1; i < points.length; i++) {
-        const [x0, y0] = points[i - 1], [x1, y1] = points[i];
-        const len = Math.hypot(x1 - x0, y1 - y0);
-        segs.push({ x0, y0, x1, y1, len, start: total });
-        total += len;
+    return out;
+  }
+  function callerFor(transcript) {
+    const step = transcript.filter((entry) => entry.role === 'assistant').length;
+    let n = 0;
+    return (name, input = {}) => ({ id: `call_${step}_${++n}`, name, input });
+  }
+  function latestBatch(transcript, exchanges) {
+    for (let i = transcript.length - 1; i >= 0; i--) {
+      if (transcript[i].role === 'assistant') {
+        const ids = new Set((transcript[i].tool_calls || []).map((call) => call.id));
+        return exchanges.filter(([call]) => ids.has(call.id));
       }
-      return {
-        len: total,
-        at(u) {
-          const d = Math.max(0, Math.min(1, u)) * total;
-          const s = segs.find((g) => d <= g.start + g.len) || segs[segs.length - 1];
-          const f = s.len ? (d - s.start) / s.len : 0;
-          return [s.x0 + (s.x1 - s.x0) * f, s.y0 + (s.y1 - s.y0) * f];
+    }
+    return [];
+  }
+  function succeeded(exchanges, name) {
+    return exchanges.filter(([call, result]) => call.name === name && result && !result.is_error);
+  }
+  // The scripted coder and reviewer try failed calls again, and give up when a tool has failed in two steps in a row.
+  // policies.py retries the last call of a step and gives up after a tool's second failure, which a crash of /tools
+  // reaches at once when two reads were waiting, so the stand-in here is a little more patient.
+  function retryFailures(transcript, exchanges, call) {
+    const failed = latestBatch(transcript, exchanges).filter(([, result]) => result && result.is_error);
+    if (!failed.length) return null;
+    const [lastCall, lastResult] = failed[failed.length - 1];
+    const turns = transcript.filter((entry) => entry.role === 'assistant');
+    const before = turns.length > 1 ? new Set((turns[turns.length - 2].tool_calls || []).map((c) => c.id)) : new Set();
+    const failedBefore = exchanges.some(([c, r]) => before.has(c.id) && c.name === lastCall.name && r && r.is_error);
+    if (!failedBefore) {
+      return modelReply(`${lastCall.name} failed, so I will try it once more.`, failed.map(([c]) => call(c.name, c.input)));
+    }
+    return modelReply(`I could not finish because ${lastCall.name} kept failing. ${lastResult.content}`);
+  }
+  function addNullGuard(source) {
+    const lines = source.match(/[^\n]*\n|[^\n]+$/g) || [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.trimStart().startsWith('def load_user(')) {
+        const indent = ' '.repeat(line.length - line.trimStart().length + 4);
+        return lines.slice(0, i + 1).join('') + `${indent}if user is None:\n${indent}    return None\n` + lines.slice(i + 1).join('');
+      }
+    }
+    return source;
+  }
+  function coderPolicy(transcript) {
+    const ex = exchangesOf(transcript);
+    const call = callerFor(transcript);
+    const retry = retryFailures(transcript, ex, call);
+    if (retry) return retry;
+    if (!ex.length) {
+      return modelReply('I will read auth.py and its tests first.',
+        [call('read_file', { path: 'auth.py' }), call('read_file', { path: 'test_auth.py' })]);
+    }
+    const testRuns = succeeded(ex, 'run_tests').map(([, r]) => r);
+    if (!testRuns.length) return modelReply('Now I will run the tests to see the failure.', [call('run_tests')]);
+    if (!succeeded(ex, 'write_file').length) {
+      if (testRuns[testRuns.length - 1].content.startsWith('PASSED')) return modelReply('The tests already pass, so the ticket needs no change.');
+      const reads = succeeded(ex, 'read_file').filter(([c]) => c.input.path === 'auth.py');
+      if (!reads.length) return modelReply('I will read auth.py again.', [call('read_file', { path: 'auth.py' })]);
+      return modelReply('load_user reads user.name without checking for None, so I will add a null guard.',
+        [call('write_file', { path: 'auth.py', content: addNullGuard(reads[reads.length - 1][1].content) })]);
+    }
+    const lastIndex = (name) => ex.reduce((found, [c, r], i) => (c.name === name && r && !r.is_error ? i : found), -1);
+    if (lastIndex('run_tests') < lastIndex('write_file')) return modelReply('I will run the tests again on the patched file.', [call('run_tests')]);
+    if (!testRuns[testRuns.length - 1].content.startsWith('PASSED')) {
+      return modelReply('The tests still fail after my change, so I am stopping here for a person to look.');
+    }
+    const reviews = succeeded(ex, 'request_review');
+    if (!reviews.length) {
+      return modelReply('The tests pass. I will ask a reviewer to check the change.',
+        [call('request_review', { summary: 'Added a null guard to load_user in auth.py.' })]);
+    }
+    const review = reviews[reviews.length - 1][1].content;
+    if (!review.toLowerCase().startsWith('approved')) return modelReply(`The reviewer asked for changes. ${review}`);
+    if (!succeeded(ex, 'deploy_to_staging').length) {
+      return modelReply('The reviewer approved it, so I will deploy to staging.', [call('deploy_to_staging', { note: 'Null guard for load_user' })]);
+    }
+    if (!succeeded(ex, 'comment_on_ticket').length) {
+      return modelReply('Staging is updated, so I will report back on the ticket.', [call('comment_on_ticket',
+        { text: 'Added a null guard to load_user in auth.py. The tests pass, a reviewer approved it, and it is on staging.' })]);
+    }
+    return modelReply('Fixed the missing null check in auth.py. The tests pass, a reviewer approved the change, it is '
+      + 'deployed to staging, and the ticket has a comment.');
+  }
+  function reviewerPolicy(transcript) {
+    const ex = exchangesOf(transcript);
+    const call = callerFor(transcript);
+    const retry = retryFailures(transcript, ex, call);
+    if (retry) return retry;
+    if (!ex.length) return modelReply('I will read the change and run the tests.', [call('read_file', { path: 'auth.py' }), call('run_tests')]);
+    const latest = (name) => { const ok = succeeded(ex, name); return ok.length ? ok[ok.length - 1][1].content : ''; };
+    if (latest('run_tests').startsWith('PASSED') && latest('read_file').includes('is None')) {
+      return modelReply('Approved. The guard returns None for a missing user and the tests pass.');
+    }
+    return modelReply('Changes requested. The tests fail or the guard for a missing user is absent.');
+  }
+  function titlerPolicy(transcript) {
+    const ticket = transcript[0].text.split('\n\n').pop().trim().replace(/\.+$/, '');
+    return modelReply(ticket.split(/\s+/).slice(0, 8).join(' '));
+  }
+  const POLICIES = { coder: coderPolicy, reviewer: reviewerPolicy, titler: titlerPolicy };
+
+  function pyRepr(text) {
+    if (text.includes("'") && !text.includes('"')) return `"${text}"`;
+    return `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  }
+  function describeCall(call) {
+    const shown = Object.entries(call.input).map(([key, value]) => {
+      let text = String(value).replace(/\n/g, ' ');
+      if (text.length > 40) text = text.slice(0, 37) + '...';
+      return `${key}=${pyRepr(text)}`;
+    });
+    return `${call.name}(${shown.join(', ')})`;
+  }
+
+  // ----- the runtime -----
+
+  function createRuntime(options = {}) {
+    const hop = options.hop || (() => ({ ms: 250, points: null }));
+    const rand = mulberry32(options.seed ?? 7);
+    const queue = [];
+    let seq = 0;
+    let flightIds = 0;
+    const rt = {
+      now: 0, events: [], flights: [], ghosts: [], pulses: [], cells: new Map(),
+      stats: { messages: 0, restarts: 0, retries: 0, replayed: 0, found: 0 },
+      journal: new Map(), effects: new Map(), ledgerBusy: 0,
+      staging: { version: 'v41', history: ['v41'], deployments: {}, loseNextAck: false, busy: 0 },
+      tracker: { comments: [], loseNextAck: false, busy: 0 },
+      workspace: { files: { 'auth.py': AUTH_PY, 'test_auth.py': TEST_AUTH_PY }, tests: '', busy: 0 },
+      providers: { main: { name: 'scripted-main', failNext: 0, busy: 0 }, small: { name: 'scripted-small', failNext: 0, busy: 0 } },
+      taskId: 'task-8', submitted: false, opening: false, lastReviewer: null, replayedAt: -1e9, replayedCount: 0,
+    };
+
+    // ----- time -----
+
+    function at(t, fn) {
+      const item = { t, s: ++seq, fn };
+      let lo = 0;
+      let hi = queue.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (queue[mid].t < t || (queue[mid].t === t && queue[mid].s < item.s)) lo = mid + 1;
+        else hi = mid;
+      }
+      queue.splice(lo, 0, item);
+    }
+    function advance(ms) {
+      const target = rt.now + ms;
+      while (queue.length && queue[0].t <= target) {
+        const item = queue.shift();
+        rt.now = item.t;
+        item.fn();
+      }
+      rt.now = target;
+      rt.ghosts = rt.ghosts.filter((g) => rt.now - g.t0 < 1000);
+      rt.pulses = rt.pulses.filter((p) => rt.now - p.t0 < 1000);
+    }
+
+    // ----- the event bus -----
+
+    function publish(kind, path, detail = '', data = {}) {
+      rt.events.push({ t: rt.now, kind, path, detail, data });
+    }
+    function note(text) {
+      publish('note', '', text);
+    }
+
+    // ----- messages in flight -----
+
+    function fly(from, to, cls, onArrive, opts = {}) {
+      const h = hop(from, to);
+      const flight = { id: ++flightIds, from, to, cls, t0: rt.now, t1: rt.now + h.ms, points: h.points };
+      rt.flights.push(flight);
+      const land = (u) => {
+        rt.flights = rt.flights.filter((f) => f !== flight);
+        return u;
+      };
+      if (opts.lost) {
+        flight.lostAt = 0.55;
+        at(rt.now + h.ms * 0.55, () => {
+          rt.ghosts.push({ points: flight.points, u: land(0.55), t0: rt.now, cls });
+          opts.onLost();
+        });
+      } else {
+        at(flight.t1, () => {
+          land(1);
+          if (onArrive && onArrive() === false) rt.ghosts.push({ points: flight.points, u: 1, t0: rt.now, cls });
+        });
+      }
+    }
+    function future(callback) {
+      const f = {
+        done: false, cancelled: false,
+        resolve(value) { if (f.done || f.cancelled) return false; f.done = true; callback(null, value); return true; },
+        reject(error) { if (f.done || f.cancelled) return false; f.done = true; callback(error); return true; },
+      };
+      return f;
+    }
+    function lookup(path) {
+      const cell = rt.cells.get(path);
+      return cell && cell.status !== 'stopped' ? cell : null;
+    }
+    function ask(from, target, msg, callback) {
+      const fut = future(callback);
+      const cell = typeof target === 'string' ? lookup(target) : target;
+      if (!cell) {
+        at(rt.now, () => fut.reject(fault('ActorStopped', `no actor is running at ${target}`)));
+        return fut;
+      }
+      const env = { msg, reply: { from, fut, sent: false } };
+      fly(from, cell.path, 'request', () => deliver(cell, env));
+      return fut;
+    }
+    function respond(cell, reply, value) {
+      if (reply.sent) return;
+      reply.sent = true;
+      fly(cell.path, reply.from, 'reply', () => reply.fut.resolve(value));
+    }
+    function failReply(cell, reply, error) {
+      if (reply.sent) return;
+      reply.sent = true;
+      fly(cell.path, reply.from, 'error', () => reply.fut.reject(error));
+    }
+
+    // ----- the kernel -----
+
+    function makeCell(parent, name, factory, restart) {
+      const path = !parent ? '/' : parent.path === '/' ? `/${name}` : `${parent.path}/${name}`;
+      return { path, name, parent, factory, restart, status: 'starting', inc: 0, incarnation: 0, restarts: 0,
+        mailbox: [], current: null, held: false, busyFrom: 0, busyTo: 0, children: new Map(), restartTimes: [],
+        pipes: new Set(), deferred: new Set(), actor: null, ctx: null, downAt: -1e9, stoppedAt: 0, bornAt: rt.now };
+    }
+    function spawn(parent, name, factory, restart = 'permanent') {
+      const existing = parent.children.get(name);
+      if (existing && existing.status !== 'stopped') throw fault('ValueError', `an actor named ${name} already runs under ${parent.path}`);
+      const cell = makeCell(parent, name, factory, restart);
+      parent.children.set(name, cell);
+      rt.cells.set(cell.path, cell);
+      start(cell, false);
+      return cell;
+    }
+    function start(cell, restarted) {
+      cell.inc++;
+      cell.incarnation++;
+      cell.actor = cell.factory();
+      cell.status = 'running';
+      cell.ctx = makeContext(cell);
+      try {
+        if (cell.actor.started) cell.actor.started(cell.ctx);
+      } catch (error) {
+        failed(cell, error);
+        return;
+      }
+      publish(restarted ? 'restarted' : 'started', cell.path, `incarnation ${cell.incarnation}`);
+      pump(cell);
+    }
+    function deliver(cell, env) {
+      if (cell.status === 'stopped') {
+        publish('dead_letter', cell.path, env.msg.type);
+        if (env.reply) failReply(cell, env.reply, fault('ActorStopped', `${cell.path} has stopped`));
+        return false;
+      }
+      cell.mailbox.push(env);
+      rt.stats.messages++;
+      pump(cell);
+      return true;
+    }
+    function pump(cell) {
+      if (cell.status !== 'running' || cell.current || !cell.mailbox.length) return;
+      const env = cell.mailbox.shift();
+      const inc = cell.inc;
+      cell.current = env;
+      cell.held = false;
+      cell.busyFrom = rt.now;
+      cell.busyTo = rt.now + (COST[env.msg.type] || 150);
+      at(cell.busyTo, () => {
+        if (cell.inc === inc && cell.current === env && cell.status === 'running') dispatch(cell, env);
+      });
+    }
+    function dispatch(cell, env) {
+      const ctx = cell.ctx;
+      ctx.env = env;
+      ctx.deferred = false;
+      ctx.holding = false;
+      let value;
+      try {
+        value = cell.actor.receive(ctx, env.msg);
+      } catch (error) {
+        if (env.reply && !ctx.deferred) failReply(cell, env.reply, error);
+        cell.current = null;
+        failed(cell, error);
+        return;
+      }
+      if (ctx.holding) {
+        cell.held = true;
+        return;
+      }
+      settle(cell, env, value, ctx.deferred);
+    }
+    function settle(cell, env, value, deferred) {
+      if (env.reply && !deferred) respond(cell, env.reply, value);
+      cell.current = null;
+      cell.held = false;
+      pump(cell);
+    }
+    function makeContext(cell) {
+      const inc = cell.inc;
+      const ctx = {
+        cell, path: cell.path, env: null, deferred: false, holding: false,
+        alive: () => cell.inc === inc && cell.status === 'running',
+        publish: (kind, detail, data) => publish(kind, cell.path, detail, data),
+        tellSelf: (msg) => deliver(cell, { msg, reply: null }),
+        spawn: (name, factory, restart) => spawn(cell, name, factory, restart),
+        child: (name) => { const c = cell.children.get(name); return c && c.status !== 'stopped' ? c : null; },
+        children: () => [...cell.children.values()].filter((c) => c.status !== 'stopped'),
+        // Takes over the reply to the current ask, to be answered later.
+        defer() {
+          ctx.deferred = true;
+          const reply = ctx.env.reply;
+          if (!reply) return null;
+          cell.deferred.add(reply);
+          return {
+            resolve: (value) => { if (cell.deferred.delete(reply)) respond(cell, reply, value); },
+            reject: (error) => { if (cell.deferred.delete(reply)) failReply(cell, reply, error); },
+          };
         },
-        d: 'M' + points.map((p) => p.join(' ')).join(' L'),
+        // Keeps the actor on the current message until finish is called, as an awaiting receive does.
+        hold() {
+          ctx.holding = true;
+          const env = ctx.env;
+          return (value) => { if (cell.inc === inc && cell.current === env) settle(cell, env, value, false); };
+        },
+        // Runs work beside the mailbox and delivers its outcome as a PipeResult, like Context.pipe.
+        pipe(begin, tag) {
+          const p = { cancelled: false, finished: false, futures: [] };
+          cell.pipes.add(p);
+          const finish = (error, value) => {
+            if (p.cancelled || p.finished) return;
+            p.finished = true;
+            cell.pipes.delete(p);
+            if (cell.status !== 'stopped') deliver(cell, { msg: { type: 'PipeResult', tag, value, error }, reply: null });
+          };
+          p.ask = (target, msg, callback) => p.futures.push(ask(cell.path, target, msg, callback));
+          begin(p, (value) => finish(null, value), (error) => finish(error));
+          return p;
+        },
+        background() {
+          const task = { cancelled: false, futures: [] };
+          cell.pipes.add(task);
+          return task;
+        },
+      };
+      return ctx;
+    }
+    function endIncarnation(cell, error) {
+      cell.inc++;
+      for (const p of cell.pipes) {
+        p.cancelled = true;
+        for (const f of p.futures) f.cancelled = true;
+      }
+      cell.pipes.clear();
+      for (const reply of cell.deferred) failReply(cell, reply, error);
+      cell.deferred.clear();
+      // The Python kernel leaves the ask that was being handled to time out. The demo fails it at once.
+      if (cell.current) {
+        if (cell.current.reply) failReply(cell, cell.current.reply, error);
+        cell.current = null;
+      }
+      cell.held = false;
+    }
+    function failed(cell, error) {
+      if (cell.status === 'stopped') return;
+      cell.status = 'failed';
+      cell.downAt = rt.now;
+      publish('failed', cell.path, explain(error));
+      const parent = cell.parent;
+      const strategy = (parent.actor && parent.actor.supervision) || { max: 3, within: 5000 };
+      let directive = cell.restart === 'temporary' ? 'stop' : 'restart';
+      if (directive === 'restart') {
+        parent.restartTimes.push(rt.now);
+        parent.restartTimes = parent.restartTimes.filter((t) => rt.now - t <= strategy.within);
+        if (parent.restartTimes.length > strategy.max) {
+          publish('escalated', parent.path, `more than ${strategy.max} restarts in ${strategy.within / 1000}s under ${parent.path}`);
+          directive = 'escalate';
+        }
+      }
+      if (directive === 'restart') restartCell(cell);
+      else if (directive === 'stop') stopCell(cell, `stopped after ${error.name}`);
+      else if (parent === root) {
+        publish('runtime_failed', parent.path, `${cell.path} escalated ${error.name}`);
+        stopCell(cell, 'escalated to the root');
+      } else crash(parent, `escalated from ${cell.path}`);
+    }
+    function restartCell(cell) {
+      if (cell.status === 'stopped' || cell.status === 'restarting') return;
+      endIncarnation(cell, fault('ActorCrashed', `${cell.path} restarted before it replied`));
+      for (const child of [...cell.children.values()]) stopCell(child, 'parent restarting');
+      cell.restarts++;
+      rt.stats.restarts++;
+      cell.status = 'restarting';
+      const inc = cell.inc;
+      at(rt.now + RESTART_MS, () => { if (cell.inc === inc && cell.status === 'restarting') start(cell, true); });
+    }
+    function stopCell(cell, reason) {
+      if (cell.status === 'stopped') return;
+      for (const child of [...cell.children.values()]) stopCell(child, 'parent stopped');
+      const error = fault('ActorStopped', `${cell.path} stopped (${reason})`);
+      endIncarnation(cell, error);
+      cell.status = 'stopped';
+      cell.stoppedAt = rt.now;
+      for (const env of cell.mailbox) {
+        publish('dead_letter', cell.path, env.msg.type);
+        if (env.reply) failReply(cell, env.reply, error);
+      }
+      cell.mailbox = [];
+      if (cell.parent && cell.parent.children.get(cell.name) === cell) cell.parent.children.delete(cell.name);
+      if (rt.cells.get(cell.path) === cell) rt.cells.delete(cell.path);
+      publish('stopped', cell.path, reason);
+    }
+    function crash(target, reason = 'crashed from the page') {
+      const cell = typeof target === 'string' ? lookup(target) : target;
+      if (!cell || cell === root || cell.status === 'stopped' || cell.status === 'restarting' || cell.status === 'failed') return false;
+      failed(cell, fault('ActorCrashed', reason));
+      return true;
+    }
+
+    // ----- supervisors -----
+
+    function Supervisor(specs, strategy) {
+      return {
+        kind: 'static', supervision: strategy,
+        started(ctx) { for (const spec of specs) ctx.spawn(spec.name, spec.factory, 'permanent'); },
+        receive(ctx, msg) {
+          if (msg.type === 'StartChild') return ctx.child(msg.name) || ctx.spawn(msg.name, msg.factory, msg.restart);
+          return null;
+        },
+      };
+    }
+    function DynamicSupervisor(max) {
+      return {
+        kind: 'dynamic', max, supervision: { max: 2, within: 10000 },
+        receive(ctx, msg) {
+          if (msg.type !== 'StartChild') return null;
+          const existing = ctx.child(msg.name);
+          if (existing) return existing;
+          if (ctx.children().length >= max) {
+            ctx.publish('spawn_refused', `${msg.name} refused, ${max} children already run`);
+            const reply = ctx.defer();
+            if (reply) reply.reject(fault('SpawnRefused', `cannot start ${msg.name}, the limit of ${max} sub-agents is reached`));
+            return null;
+          }
+          const child = ctx.spawn(msg.name, msg.factory, msg.restart);
+          rt.lastReviewer = child;
+          return child;
+        },
       };
     }
 
-    // ---------- drawing ----------
+    // ----- model actors, after agent/model.py -----
+
+    function ModelActor(key, concurrency) {
+      const provider = rt.providers[key];
+      return {
+        kind: 'model', key,
+        started() {
+          this.inFlight = 0;
+          this.waiting = [];
+          this.retryUntil = 0;
+        },
+        receive(ctx, msg) {
+          if (msg.type !== 'Complete') return null;
+          const reply = ctx.defer();
+          const task = ctx.background();
+          const done = () => {
+            this.inFlight--;
+            const next = this.waiting.shift();
+            if (next) next();
+          };
+          const attempt = (n) => {
+            if (task.cancelled) return;
+            fly(ctx.path, 'providers', 'request', () => {
+              provider.busy++;
+              at(rt.now + LATENCY[key], () => {
+                provider.busy--;
+                let value = null;
+                let error = null;
+                if (provider.failNext > 0) {
+                  provider.failNext--;
+                  error = fault('RetryableModelError', `${provider.name} is overloaded`);
+                } else {
+                  value = POLICIES[msg.request.agent](msg.request.transcript);
+                  value.provider = provider.name;
+                }
+                fly('providers', ctx.path, error ? 'error' : 'reply', () => {
+                  if (task.cancelled) return false;
+                  if (!error) {
+                    done();
+                    if (reply) reply.resolve(value);
+                  } else if (n === 2) {
+                    done();
+                    if (reply) reply.reject(error);
+                  } else {
+                    const delay = 250 * 2 ** n * (0.5 + rand());
+                    ctx.publish('model_retry', `${provider.name}, ${error.message}, retrying in ${(delay / 1000).toFixed(2)}s`,
+                      { provider: provider.name, attempt: n + 1, task: msg.request.task });
+                    rt.stats.retries++;
+                    this.retryUntil = rt.now + delay;
+                    at(rt.now + delay, () => attempt(n + 1));
+                  }
+                  return true;
+                });
+              });
+            });
+          };
+          const serve = () => { this.inFlight++; attempt(0); };
+          if (this.inFlight < concurrency) serve();
+          else this.waiting.push(serve);
+          return null;
+        },
+      };
+    }
+
+    // ----- tool actors and the effect ledger, after agent/tools.py and agent/effects.py -----
+
+    const services = {
+      staging: {
+        apply(key, input, ticket) {
+          const s = rt.staging;
+          if (s.deployments[key]) return { result: s.deployments[key] };
+          const version = `${ticket}-fix`;
+          const previous = s.version;
+          s.version = version;
+          s.history.push(version);
+          const result = `Deployed ${version} to staging, replacing ${previous}.`;
+          s.deployments[key] = result;
+          if (s.loseNextAck) {
+            s.loseNextAck = false;
+            return { lost: 'the deployment happened, but the acknowledgement was lost' };
+          }
+          return { result };
+        },
+        find: (key) => rt.staging.deployments[key] ?? null,
+      },
+      tracker: {
+        apply(key, input, ticket) {
+          rt.tracker.comments.push({ ticket, text: input.text, key });
+          if (rt.tracker.loseNextAck) {
+            rt.tracker.loseNextAck = false;
+            return { lost: 'the comment happened, but the acknowledgement was lost' };
+          }
+          return { result: `Posted a comment on ${ticket}.` };
+        },
+        find(key) {
+          const found = rt.tracker.comments.find((c) => c.key === key);
+          return found ? `Posted a comment on ${found.ticket}.` : null;
+        },
+      },
+    };
+
+    function runWorkspace(ctx, actor, tool, input, done) {
+      const live = (fn) => () => (ctx.alive() ? fn() : false);
+      actor.phase = { read_file: `reading ${input.path}`, write_file: `writing ${input.path}`, run_tests: 'running the tests' }[tool.name];
+      fly(ctx.path, 'workspace', 'request', () => {
+        rt.workspace.busy++;
+        at(rt.now + WORK[tool.name], () => {
+          rt.workspace.busy--;
+          const files = rt.workspace.files;
+          let content;
+          let isError = false;
+          if (tool.name === 'read_file') {
+            if (files[input.path] === undefined) {
+              content = `${input.path} does not exist`;
+              isError = true;
+            } else content = files[input.path];
+          } else if (tool.name === 'write_file') {
+            files[input.path] = input.content;
+            content = `Wrote ${input.content.length} characters to ${input.path}.`;
+          } else {
+            const pass = (files['auth.py'] || '').includes('if user is None');
+            rt.workspace.tests = pass ? 'pass' : 'fail';
+            content = pass ? 'PASSED\nRan 2 tests in 0.001s\n\nOK'
+              : "FAILED\nERROR test_missing_user_returns_none\nAttributeError, 'NoneType' object has no attribute 'name'\nRan 2 tests in 0.001s";
+          }
+          fly('workspace', ctx.path, isError ? 'error' : 'reply', live(() => done(content, isError)));
+        });
+      });
+    }
+
+    function runLedger(ctx, actor, key, tool, input, done) {
+      const service = services[tool.service];
+      const live = (fn) => (...args) => (ctx.alive() ? fn(...args) : false);
+      const back = (result, isError = false) => {
+        rt.ledgerBusy = Math.max(0, rt.ledgerBusy - 1);
+        fly('ledger', ctx.path, isError ? 'error' : 'reply', live(() => done(result, isError)));
+      };
+      const confirm = (result, how) => {
+        rt.effects.set(key, { status: 'confirmed', result });
+        ctx.publish('effect_confirmed', `${key} ${how}`, { key });
+        if (how !== 'confirmed') rt.stats.found++;
+        back(result);
+      };
+      const findByKey = (callback) => {
+        actor.phase = 'looking up the key';
+        fly('ledger', tool.service, 'request', () => {
+          at(rt.now + WORK.lookup, () => {
+            const found = service.find(key);
+            fly(tool.service, 'ledger', 'reply', live(() => callback(found)));
+          });
+        });
+      };
+      const attempt = (n) => {
+        if (n > 3) {
+          back(`the outcome of ${tool.name} is unknown after 3 attempts, and ${key} needs reconciliation`, true);
+          return;
+        }
+        rt.effects.set(key, { status: 'pending', result: null });
+        actor.phase = tool.service === 'staging' ? 'deploying to staging' : 'commenting on the ticket';
+        fly('ledger', tool.service, 'request', () => {
+          rt[tool.service].busy++;
+          at(rt.now + WORK[tool.service], () => {
+            rt[tool.service].busy--;
+            const outcome = service.apply(key, input, key.split('/')[0]);
+            if (outcome.lost) {
+              fly(tool.service, 'ledger', 'reply', null, {
+                lost: true,
+                onLost: () => at(rt.now + LOST_NOTICE_MS, live(() => {
+                  rt.effects.set(key, { status: 'unknown', result: null });
+                  ctx.publish('effect_unknown', `${key} attempt ${n}, ${outcome.lost}`, { key });
+                  findByKey((found) => (found != null ? confirm(found, 'found by lookup after a lost acknowledgement') : attempt(n + 1)));
+                })),
+              });
+            } else {
+              fly(tool.service, 'ledger', 'reply', live(() => confirm(outcome.result, 'confirmed')));
+            }
+          });
+        });
+      };
+      actor.phase = 'checking the ledger';
+      fly(ctx.path, 'ledger', 'request', live(() => {
+        rt.ledgerBusy++;
+        const record = rt.effects.get(key);
+        if (record && record.status === 'confirmed') {
+          ctx.publish('effect_skipped', `${key} is already confirmed, so it is not repeated`, { key });
+          rt.stats.found++;
+          back(record.result);
+        } else if (record) {
+          findByKey((found) => (found != null ? confirm(found, 'found during reconciliation') : attempt(1)));
+        } else attempt(1);
+      }));
+    }
+
+    function ToolActor(tool) {
+      return {
+        kind: 'tool', tool,
+        started() {
+          this.calls = 0;
+          this.phase = '';
+        },
+        receive(ctx, msg) {
+          if (msg.type !== 'Invoke') return null;
+          this.calls++;
+          const call = msg.call;
+          const key = tool.service ? `${msg.task}/${tool.name}` : `${msg.task}/${call.id}`;
+          const finish = ctx.hold();
+          const done = (content, isError = false) => {
+            this.phase = '';
+            finish({ id: call.id, content, is_error: isError });
+          };
+          if (tool.service) runLedger(ctx, this, key, tool, call.input, done);
+          else runWorkspace(ctx, this, tool, call.input, done);
+          return null;
+        },
+      };
+    }
+
+    // ----- the agent session, after agent/session.py -----
+
+    const REVIEWER_SPEC = { name: 'reviewer', model: '/models/main', tools: ['read_file', 'run_tests'], maxSteps: 6 };
+    const CODER_SPEC = {
+      name: 'coder', model: '/models/main', titleModel: '/models/small', tools: TOOLS.map((t) => t.name), maxSteps: 20,
+      subagents: { request_review: (input) => [REVIEWER_SPEC, `Please review this change. ${input.summary}`] }, maxSubagents: 2,
+    };
+
+    function AgentSession(spec, taskId) {
+      return {
+        kind: 'session', spec, taskId, supervision: { max: 2, within: 10000 },
+        started(ctx) {
+          Object.assign(this, { transcript: [], status: 'new', final: '', step: 0, inFlight: null, waiters: [], last: '', running: [] });
+          if (spec.subagents) ctx.spawn('subagents', () => DynamicSupervisor(spec.maxSubagents), 'permanent');
+          const events = rt.journal.get(taskId) || [];
+          for (const e of events) this.apply(e.kind, e.payload);
+          if (this.status === 'running') {
+            ctx.publish('resumed', `${taskId} resumes after step ${this.step}`, { task: taskId, step: this.step });
+            rt.stats.replayed += this.step;
+            rt.replayedAt = rt.now;
+            rt.replayedCount = events.length;
+            rt.pulses.push({ t0: rt.now, dir: 'up', path: ctx.path });
+            this.last = `replayed ${events.length} journal events`;
+            ctx.tellSelf({ type: 'Step' });
+          }
+        },
+        receive(ctx, msg) {
+          if (msg.type === 'RunTask') this.runTask(ctx, msg.text);
+          else if (msg.type === 'Step') this.takeStep(ctx);
+          else if (msg.type === 'PipeResult') this.onResult(ctx, msg);
+          return null;
+        },
+        record(ctx, kind, payload) {
+          if (!rt.journal.has(taskId)) rt.journal.set(taskId, []);
+          rt.journal.get(taskId).push({ kind, payload: JSON.parse(JSON.stringify(payload)) });
+          this.apply(kind, payload);
+          rt.pulses.push({ t0: rt.now, dir: 'down', path: ctx.path });
+        },
+        apply(kind, payload) {
+          if (kind === 'task') {
+            this.status = 'running';
+            this.transcript.push({ role: 'user', text: payload.text });
+          } else if (kind === 'model_reply') {
+            this.step++;
+            this.transcript.push({ role: 'assistant', ...payload });
+          } else if (kind === 'tool_result') {
+            const lastEntry = this.transcript[this.transcript.length - 1];
+            if (!lastEntry || lastEntry.role !== 'tool') this.transcript.push({ role: 'tool', results: [] });
+            this.transcript[this.transcript.length - 1].results.push(payload);
+          } else if (kind === 'final') {
+            this.status = payload.status;
+            this.final = payload.text;
+          }
+        },
+        pendingCalls() {
+          for (let i = this.transcript.length - 1; i >= 0; i--) {
+            const entry = this.transcript[i];
+            if (entry.role === 'assistant') {
+              const answered = new Set();
+              for (const later of this.transcript.slice(i + 1)) if (later.role === 'tool') for (const r of later.results) answered.add(r.id);
+              return (entry.tool_calls || []).filter((call) => !answered.has(call.id));
+            }
+          }
+          return [];
+        },
+        message(ctx, text, role) {
+          ctx.publish('message', text, { task: taskId, agent: spec.name, role });
+        },
+        runTask(ctx, text) {
+          const waiter = ctx.defer();
+          if (FINISHED.includes(this.status)) {
+            if (waiter) waiter.resolve({ status: this.status, text: this.final });
+            return;
+          }
+          if (waiter) this.waiters.push(waiter);
+          if (this.status === 'new') {
+            this.record(ctx, 'task', { text, agent: spec.name });
+            ctx.publish('task_started', text, { task: taskId, agent: spec.name });
+            this.message(ctx, text, 'user');
+            if (spec.titleModel) {
+              const request = { agent: 'titler', task: taskId,
+                transcript: [{ role: 'user', text: `Write a title of at most eight words for this ticket.\n\n${text}` }] };
+              ctx.publish('model_call', 'title', { task: taskId, agent: 'titler', step: 'title' });
+              ctx.pipe((p, ok, fail) => p.ask(spec.titleModel, { type: 'Complete', request }, (e, v) => (e ? fail(e) : ok(v))), ['title']);
+            }
+          }
+          ctx.tellSelf({ type: 'Step' });
+        },
+        takeStep(ctx) {
+          if (this.status !== 'running' || this.inFlight) return;
+          const pending = this.pendingCalls();
+          if (pending.length) {
+            this.inFlight = 'tools';
+            this.running = pending.map((call) => call.name);
+            for (const call of pending) this.message(ctx, describeCall(call), 'tool_call');
+            this.last = describeCall(pending[pending.length - 1]);
+            ctx.pipe((p, ok) => this.runTools(ctx, p, pending, ok), ['tools', this.step]);
+            return;
+          }
+          if (this.step >= spec.maxSteps) {
+            this.finish(ctx, 'stopped', `Stopped after ${this.step} model calls, the step limit for this task.`);
+            return;
+          }
+          this.inFlight = 'model';
+          const request = { agent: spec.name, task: taskId, transcript: JSON.parse(JSON.stringify(this.transcript)) };
+          ctx.publish('model_call', `step ${this.step}`, { task: taskId, agent: spec.name, step: this.step });
+          ctx.pipe((p, ok, fail) => p.ask(spec.model, { type: 'Complete', request }, (e, v) => (e ? fail(e) : ok(v))), ['model', this.step]);
+        },
+        runTools(ctx, p, calls, ok) {
+          const outcomes = new Array(calls.length);
+          let left = calls.length;
+          const settleOne = (i, outcome) => {
+            outcomes[i] = outcome;
+            if (--left === 0) ok(outcomes);
+          };
+          calls.forEach((call, i) => {
+            const fail = (error) => settleOne(i, { id: call.id, content: `${call.name} failed, ${explain(error)}`, is_error: true });
+            if (spec.subagents && spec.subagents[call.name]) {
+              const [childSpec, prompt] = spec.subagents[call.name](call.input);
+              const supervisor = ctx.child('subagents');
+              if (!supervisor) return settleOne(i, { id: call.id, content: 'the sub-agent supervisor is not running', is_error: true });
+              const childTask = `${taskId}.${call.id}`;
+              p.ask(supervisor, { type: 'StartChild', name: `${childSpec.name}-${call.id}`, restart: 'temporary',
+                factory: () => AgentSession(childSpec, childTask) }, (error, child) => {
+                if (error) return error.name === 'SpawnRefused' ? settleOne(i, { id: call.id, content: error.message, is_error: true }) : fail(error);
+                p.ask(child, { type: 'RunTask', text: prompt }, (e2, outcome) => {
+                  stopCell(child, 'sub-agent finished');
+                  if (e2) return fail(e2);
+                  settleOne(i, { id: call.id, content: outcome.text, is_error: outcome.status !== 'done' });
+                });
+              });
+              return;
+            }
+            if (!spec.tools.includes(call.name)) {
+              return settleOne(i, { id: call.id, content: `${call.name} is not available to the ${spec.name} agent`, is_error: true });
+            }
+            p.ask(`/tools/${call.name}`, { type: 'Invoke', call, task: taskId }, (error, outcome) => (error ? fail(error) : settleOne(i, outcome)));
+          });
+        },
+        onResult(ctx, msg) {
+          const [kind, step] = msg.tag;
+          if (kind === 'title') {
+            if (msg.error) {
+              ctx.publish('model_reply', `no title, ${explain(msg.error)}`, { task: taskId, agent: 'titler', step: 'title' });
+            } else {
+              ctx.publish('model_reply', msg.value.provider, { task: taskId, agent: 'titler', step: 'title' });
+              if (msg.value.text.trim()) ctx.publish('title', msg.value.text.trim(), { task: taskId });
+            }
+            return;
+          }
+          if (step !== this.step || this.inFlight !== kind) return;
+          this.inFlight = null;
+          this.running = [];
+          if (msg.error) {
+            if (msg.error.name === 'ModelError') {
+              this.finish(ctx, 'failed', `The model request failed, ${msg.error.message}`);
+              return;
+            }
+            // Let it crash. The supervisor restarts the session, which resumes from its journal.
+            throw msg.error;
+          }
+          if (kind === 'model') this.onReply(ctx, msg.value);
+          else this.onOutcomes(ctx, msg.value);
+        },
+        onReply(ctx, reply) {
+          ctx.publish('model_reply', reply.provider, { task: taskId, agent: spec.name, step: this.step });
+          this.record(ctx, 'model_reply', reply);
+          if (reply.text) {
+            this.message(ctx, reply.text, 'assistant');
+            this.last = reply.text;
+          }
+          if (reply.tool_calls.length) ctx.tellSelf({ type: 'Step' });
+          else this.finish(ctx, 'done', reply.text);
+        },
+        onOutcomes(ctx, outcomes) {
+          for (const outcome of outcomes) {
+            this.record(ctx, 'tool_result', { id: outcome.id, content: outcome.content, is_error: outcome.is_error });
+            const firstLine = outcome.content.trim().split('\n')[0] || '';
+            this.message(ctx, firstLine.slice(0, 160), outcome.is_error ? 'tool_error' : 'tool_result');
+          }
+          ctx.tellSelf({ type: 'Step' });
+        },
+        finish(ctx, status, text) {
+          this.record(ctx, 'final', { status, text });
+          ctx.publish('task_finished', text, { task: taskId, agent: spec.name, status });
+          for (const waiter of this.waiters) waiter.resolve({ status, text });
+          this.waiters = [];
+        },
+      };
+    }
+
+    // ----- the tree, after app/runtime.py -----
+
+    const root = makeCell(null, '', () => ({ supervision: { max: 3, within: 10000 } }));
+    root.actor = root.factory();
+    root.status = 'running';
+    rt.cells.set('/', root);
+    spawn(root, 'models', () => Supervisor([
+      { name: 'main', factory: () => ModelActor('main', 2) },
+      { name: 'small', factory: () => ModelActor('small', 4) },
+    ], STRATEGY));
+    spawn(root, 'tools', () => Supervisor(TOOLS.map((tool) => ({ name: tool.name, factory: () => ToolActor(tool) })), STRATEGY));
+    spawn(root, 'sessions', () => Supervisor([], STRATEGY));
+
+    function openSession(then) {
+      const taskId = rt.taskId;
+      rt.opening = true;
+      ask('ticket', '/sessions', { type: 'StartChild', name: taskId, restart: 'permanent', factory: () => AgentSession(CODER_SPEC, taskId) },
+        (error, cell) => {
+          rt.opening = false;
+          if (error) {
+            rt.sending = false;
+            note(`${taskId} could not start, ${explain(error)}.`);
+          }
+          else if (then) then(cell);
+          return true;
+        });
+    }
+    function journalState() {
+      const events = rt.journal.get(rt.taskId) || [];
+      if (!events.length) return 'empty';
+      return events.some((e) => e.kind === 'final') ? 'finished' : 'unfinished';
+    }
+
+    // Whether the ticket can be sent, which it can again if a crash lost it before the session journalled it.
+    function canSubmit() {
+      if (rt.opening || rt.sending || journalState() !== 'empty') return false;
+      const cell = lookup(`/sessions/${rt.taskId}`);
+      if (!cell) return true;
+      const actor = cell.actor;
+      return cell.status === 'running' && !cell.current && !cell.mailbox.length && actor && actor.status === 'new';
+    }
+
+    Object.assign(rt, {
+      at, advance, lookup, crash, note, journalState, canSubmit,
+      pending: () => queue.length,
+      submit() {
+        if (!canSubmit()) return false;
+        note(rt.submitted ? `Sent ${rt.taskId} its ticket again, since the first RunTask was lost in a crash.` : `Submitted ${rt.taskId}.`);
+        rt.submitted = true;
+        rt.sending = true;
+        openSession((cell) => fly('ticket', cell.path, 'request', () => {
+          rt.sending = false;
+          return deliver(cell, { msg: { type: 'RunTask', text: TICKET }, reply: null });
+        }));
+        return true;
+      },
+      // Restarts the session of an unfinished task, which carries on from its journal, as Runtime.resume does.
+      resume() {
+        if (rt.opening || lookup(`/sessions/${rt.taskId}`) || journalState() !== 'unfinished') return false;
+        note(`Resumed ${rt.taskId} from the journal.`);
+        openSession();
+        return true;
+      },
+      loseNextAck(on = true) {
+        rt.staging.loseNextAck = on;
+        rt.tracker.loseNextAck = on;
+        note(on ? 'Staging and the tracker will lose their next acknowledgement.' : 'Staging and the tracker will acknowledge as usual.');
+      },
+      overload(on = true) {
+        rt.providers.main.failNext = on ? 2 : 0;
+        note(on ? 'The main model will be overloaded for its next two calls.' : 'The main model is back to normal.');
+      },
+    });
+    return rt;
+  }
+  // </sim>
+
+  // ----- the page -----
+
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  const SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
+  // The layout follows the runtime map. Each box sits inside the supervisor that restarts it.
+  const GEO = {
+    ticket: { x: 414, y: 8, w: 356, h: 46 },
+    kernel: { x: 16, y: 68, w: 1168, h: 372 },
+    models: { x: 30, y: 102, w: 350, h: 324 },
+    sessions: { x: 414, y: 102, w: 356, h: 324 },
+    tools: { x: 810, y: 102, w: 360, h: 324 },
+    small: { x: 44, y: 138, w: 156, h: 76 },
+    main: { x: 210, y: 138, w: 156, h: 76 },
+    task: { x: 428, y: 138, w: 328, h: 196 },
+    subagents: { x: 442, y: 214, w: 300, h: 108 },
+    reviewer: { x: 454, y: 244, w: 276, h: 66 },
+    journal: { x: 414, y: 462, w: 356, h: 84 },
+    ledger: { x: 810, y: 462, w: 360, h: 84 },
+    providers: { x: 30, y: 568, w: 350, h: 72 },
+    workspace: { x: 414, y: 568, w: 392, h: 72 },
+    staging: { x: 818, y: 568, w: 170, h: 72 },
+    tracker: { x: 1000, y: 568, w: 170, h: 72 },
+  };
+  const toolBox = (i) => ({ x: 824, y: 138 + i * 56, w: 332, h: 48 });
+  const TOOL_INDEX = Object.fromEntries(TOOLS.map((t, i) => [t.name, i]));
+  const MODEL_BUS = 397;
+  const TOOL_BUS = 783;
+  const WORKSPACE_LINE = 796;
+  const LEDGER_BUS = 1163;
+  const ROW = { task: GEO.task.y + 33, reviewer: GEO.reviewer.y + 33 };
+
+  function kindOf(path) {
+    if (!path.startsWith('/')) return path;
+    if (path === '/models' || path === '/tools' || path === '/sessions') return path.slice(1);
+    if (path === '/models/main' || path === '/models/small') return path.slice(8);
+    if (path.startsWith('/tools/')) return 'tool';
+    if (path.endsWith('/subagents')) return 'subagents';
+    if (path.includes('/subagents/')) return 'reviewer';
+    return 'task';
+  }
+  function boxOf(path) {
+    const k = kindOf(path);
+    return k === 'tool' ? toolBox(TOOL_INDEX[path.slice(7)]) : GEO[k];
+  }
+  function forwardRoute(a, b) {
+    const ka = kindOf(a);
+    const kb = kindOf(b);
+    const asker = ka === 'task' || ka === 'reviewer';
+    if (asker && (kb === 'main' || kb === 'small')) {
+      const y = ROW[ka];
+      const start = [GEO[ka].x, y];
+      if (kb === 'main') return [start, [MODEL_BUS, y], [MODEL_BUS, ROW.task], [GEO.main.x + GEO.main.w, ROW.task]];
+      const cx = GEO.small.x + GEO.small.w / 2;
+      return [start, [MODEL_BUS, y], [MODEL_BUS, 128], [cx, 128], [cx, GEO.small.y]];
+    }
+    if (asker && kb === 'tool') {
+      const y = ROW[ka];
+      const t = boxOf(b);
+      const ty = t.y + 24;
+      return [[GEO[ka].x + GEO[ka].w, y], [TOOL_BUS, y], [TOOL_BUS, ty], [t.x, ty]];
+    }
+    if (ka === 'task' && kb === 'subagents') return [[560, 204], [560, 222]];
+    if (ka === 'task' && kb === 'reviewer') return [[610, 204], [610, GEO.reviewer.y]];
+    if (ka === 'ticket' && kb === 'sessions') return [[560, 54], [560, GEO.sessions.y]];
+    if (ka === 'ticket' && kb === 'task') return [[610, 54], [610, GEO.task.y]];
+    if ((ka === 'main' || ka === 'small') && kb === 'providers') {
+      const m = GEO[ka];
+      return [[m.x + m.w / 2, m.y + m.h], [m.x + m.w / 2, GEO.providers.y]];
+    }
+    if (ka === 'tool' && kb === 'workspace') {
+      const t = boxOf(a);
+      return [[t.x, t.y + 34], [WORKSPACE_LINE, t.y + 34], [WORKSPACE_LINE, GEO.workspace.y]];
+    }
+    if (ka === 'tool' && kb === 'ledger') {
+      const t = boxOf(a);
+      return [[t.x + t.w, t.y + 24], [LEDGER_BUS, t.y + 24], [LEDGER_BUS, GEO.ledger.y + 10]];
+    }
+    if (ka === 'ledger' && (kb === 'staging' || kb === 'tracker')) {
+      const s = GEO[kb];
+      return [[s.x + s.w / 2, GEO.ledger.y + GEO.ledger.h - 8], [s.x + s.w / 2, s.y]];
+    }
+    return null;
+  }
+  function routeBetween(a, b) {
+    const forward = forwardRoute(a, b);
+    if (forward) return forward;
+    const backward = forwardRoute(b, a);
+    if (backward) return backward.slice().reverse();
+    const A = boxOf(a);
+    const B = boxOf(b);
+    return [[A.x + A.w / 2, A.y + A.h / 2], [B.x + B.w / 2, B.y + B.h / 2]];
+  }
+  function lengthOf(points) {
+    let total = 0;
+    for (let i = 1; i < points.length; i++) total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    return total;
+  }
+  function pointAt(points, u) {
+    const target = Math.max(0, Math.min(1, u)) * lengthOf(points);
+    let walked = 0;
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1];
+      const [x1, y1] = points[i];
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      if (walked + len >= target) {
+        const f = len ? (target - walked) / len : 0;
+        return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f];
+      }
+      walked += len;
+    }
+    return points[points.length - 1];
+  }
+
+  const demoRoot = document.querySelector('.rt-section');
+  if (demoRoot) initDemo(demoRoot);
+
+  function initDemo(section) {
+    const svg = section.querySelector('.rt-svg');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const canvas = document.createElement('canvas').getContext('2d');
+    const widths = new Map();
+    function textWidth(text, font) {
+      const key = font + '|' + text;
+      if (!widths.has(key)) {
+        canvas.font = font;
+        widths.set(key, canvas.measureText(text).width);
+      }
+      return widths.get(key);
+    }
+    function fit(text, maxWidth, font) {
+      if (textWidth(text, font) <= maxWidth) return text;
+      let lo = 0;
+      let hi = text.length;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (textWidth(text.slice(0, mid) + '…', font) <= maxWidth) lo = mid;
+        else hi = mid - 1;
+      }
+      return text.slice(0, lo).trimEnd() + '…';
+    }
+    const FONT = {
+      name: `700 12.5px ${MONO}`, status: `11px ${SANS}`, last: `italic 10.5px ${SANS}`, line: `11px ${SANS}`, tag: `10.5px ${SANS}`,
+    };
+
+    function hop(a, b) {
+      const points = routeBetween(a, b);
+      const ms = reduceMotion ? 60 : Math.round(Math.min(850, Math.max(200, 110 + lengthOf(points) * 0.65)));
+      return { ms, points };
+    }
+
+    const els = {};
+    let rt;
+    let speed = 1;
+    let last = 0;
+    let seen = 0;
+    let supLines = [];
+
     function el(tag, attrs = {}, parent) {
-      const n = document.createElementNS(SVGNS, tag);
-      for (const k in attrs) n.setAttribute(k, attrs[k]);
-      if (parent) parent.appendChild(n);
-      return n;
+      const node = document.createElementNS(SVGNS, tag);
+      for (const key in attrs) node.setAttribute(key, attrs[key]);
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+    function text(parent, x, y, cls, content = '', attrs = {}) {
+      const node = el('text', { x, y, class: cls, ...attrs }, parent);
+      node.textContent = content;
+      return node;
+    }
+    // Writes to the DOM when something has changed and skips it otherwise, which keeps each frame cheap.
+    function set(node, key, value) {
+      const cacheKey = '_' + key;
+      if (node[cacheKey] === value) return;
+      node[cacheKey] = value;
+      if (key === 'text') node.textContent = value;
+      else if (key === 'display') node.style.display = value;
+      else node.setAttribute(key, value);
+    }
+    function wire(parent, points) {
+      return el('path', { d: 'M' + points.map((p) => p.join(' ')).join(' L'), class: 'rt-wire' }, parent);
+    }
+    function crashable(g, path, label) {
+      g.classList.add('rt-crashable');
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('role', 'button');
+      g.setAttribute('aria-label', `Crash ${label}`);
+      el('title', {}, g).textContent = `Click to crash ${label}`;
+      const act = () => {
+        const target = path === 'reviewer' ? (rt.lastReviewer && rt.lastReviewer.path) : path;
+        if (!target) return;
+        const ok = rt.crash(target, 'crashed from the page');
+        rt.note(ok ? `Crashed ${target}.` : `${target} could not be crashed right now.`);
+      };
+      g.addEventListener('click', act);
+      g.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          act();
+        }
+      });
+    }
+
+    // A box for one actor. Rows hold the name and a tag, the status and the mailbox, and for sessions the latest step.
+    function card(parent, box, opts) {
+      const g = el('g', { class: 'rt-node', transform: `translate(${box.x} ${box.y})` }, parent);
+      if (opts.crash) crashable(g, opts.crash, opts.label);
+      const c = { g, box, opts };
+      c.rect = el('rect', { width: box.w, height: box.h, class: 'rt-card' }, g);
+      el('circle', { cx: 13, cy: 16, r: 4, class: `rt-dot-${opts.group}` }, g);
+      c.name = text(g, 23, 20.5, 'rt-name', opts.name || '');
+      c.badge = el('g', { class: 'rt-badge', style: 'display:none' }, g);
+      el('rect', { x: 0, y: -10.5, width: 26, height: 14, class: 'rt-badge-box' }, c.badge);
+      c.badgeText = text(c.badge, 13, 0, 'rt-badge-text', '', { 'text-anchor': 'middle' });
+      const modelRows = opts.rows === 'model';
+      c.tag = text(g, modelRows ? 13 : box.w - 11, modelRows ? 37 : 20.5, opts.tagClass || 'rt-tag', opts.tag || '',
+        modelRows ? {} : { 'text-anchor': 'end' });
+      c.status = text(g, 13, modelRows ? 54 : 38, 'rt-status');
+      const slotY = modelRows ? 61.5 : 32;
+      const slotX = modelRows ? 56 : box.w - 11 - 5 * 11 + 2;
+      text(g, slotX - 6, slotY + 6.5, 'rt-mlabel', 'mailbox', { 'text-anchor': 'end' });
+      c.slots = [];
+      for (let i = 0; i < 5; i++) c.slots.push(el('rect', { x: slotX + i * 11, y: slotY, width: 9, height: 6.5, class: 'rt-mslot' }, g));
+      c.more = text(g, slotX + 5 * 11 + 1, slotY + 6.5, 'rt-more');
+      if (opts.rows === 'session') c.last = text(g, 13, 55, 'rt-last');
+      const barY = opts.rows === 'session' ? 63 : box.h - 3;
+      c.bar = el('rect', { x: 0, y: barY, width: 0, height: 3, class: 'rt-bar' }, g);
+      return c;
+    }
+    function supervisorBox(parent, box, path, label, opts = {}) {
+      const g = el('g', { class: 'rt-sup' }, parent);
+      if (opts.crash) crashable(g, path, path);
+      const s = { g, box, path };
+      s.rect = el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, class: opts.inner ? 'rt-col rt-col-inner' : 'rt-col' }, g);
+      el('circle', { cx: box.x + 15, cy: box.y + 17.5, r: 4, class: 'rt-dot-sup' }, g);
+      text(g, box.x + 25, box.y + 22, 'rt-col-name', label);
+      s.desc = text(g, box.x + box.w - 13, box.y + 22, 'rt-col-desc', '', { 'text-anchor': 'end' });
+      if (opts.empty) s.empty = text(g, box.x + box.w / 2, box.y + opts.emptyY, 'rt-empty', opts.empty, { 'text-anchor': 'middle' });
+      return s;
+    }
+    function infoBox(parent, box, cls, title, tag, lines) {
+      const g = el('g', {}, parent);
+      el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, class: cls }, g);
+      text(g, box.x + 13, box.y + 21, 'rt-box-title', title);
+      if (tag) text(g, box.x + box.w - 12, box.y + 21, 'rt-tag', tag, { 'text-anchor': 'end' });
+      const rows = [];
+      for (let i = 0; i < lines; i++) rows.push(text(g, box.x + 13, box.y + 40 + i * 16, 'rt-line'));
+      return { g, rows, rect: g.firstChild };
     }
 
     function build() {
       svg.textContent = '';
-      el('rect', { x: 330, y: 26, width: 660, height: 562, class: 'rt-box' }, svg);
-      el('text', { x: 346, y: 47, class: 'rt-boxlabel' }, svg).textContent = 'Session supervision tree, one per thread';
-      el('text', { x: 1090, y: 47, class: 'rt-boxlabel', 'text-anchor': 'middle' }, svg).textContent = 'Shared model pools';
-      const runtimePill = el('g', { class: 'rt-pill' }, svg);
-      el('rect', { x: 186, y: 30, width: 128, height: 26 }, runtimePill);
-      el('text', { x: 250, y: 47, 'text-anchor': 'middle' }, runtimePill).textContent = 'Runtime supervisor';
-      actors.runtime = { id: 'runtime', name: 'Runtime supervisor', x: 250, y: 43 };
+      const back = el('g', {}, svg);
+      const wires = el('g', {}, svg);
+      const front = el('g', {}, svg);
 
-      const edgeLayer = el('g', { class: 'rt-edges' }, svg);
-      const pairs = [['ui', 'router'], ['router', 'session'], ['session', 'task'], ['task', 'title'], ['task', 'coder'],
-        ['coder', 'judge'], ['coder', 'editor'], ['coder', 'tests'], ['title', 'fast'], ['coder', 'strong']];
-      edges = pairs.map(([a, b]) => {
-        const A = actors[a], B = actors[b];
-        const line = polyline([anchor(A, B.x, B.y), anchor(B, A.x, A.y)]);
-        el('path', { d: line.d, class: 'rt-edge' }, edgeLayer);
-        return { a, b, ...line };
+      // the ticket and the actor kernel
+      els.ticket = infoBox(back, GEO.ticket, 'rt-outside', 'Ticket', '', 0);
+      els.ticket.state = text(els.ticket.g, GEO.ticket.x + GEO.ticket.w - 12, GEO.ticket.y + 21, 'rt-tag', '', { 'text-anchor': 'end' });
+      els.ticket.line = text(els.ticket.g, GEO.ticket.x + 13, GEO.ticket.y + 38, 'rt-line');
+      const k = GEO.kernel;
+      el('rect', { x: k.x, y: k.y, width: k.w, height: k.h, class: 'rt-kernel' }, back);
+      text(back, k.x + 14, k.y + 23, 'rt-kernel-label', 'Actor kernel');
+      text(back, k.x + k.w - 14, k.y + 23, 'rt-tag', 'mailboxes, supervision and addresses', { 'text-anchor': 'end' });
+
+      // durable state and the world outside the process
+      els.journal = infoBox(back, GEO.journal, 'rt-store', 'Journal', 'events per task, append and replay', 3);
+      els.ledger = infoBox(back, GEO.ledger, 'rt-store', 'Effect ledger', 'a key per side effect', 3);
+      els.providers = infoBox(back, GEO.providers, 'rt-outside', 'Model providers', 'Claude, OpenAI, Ollama', 2);
+      els.workspace = infoBox(back, GEO.workspace, 'rt-outside', 'Workspace', 'the repository to fix', 2);
+      els.staging = infoBox(back, GEO.staging, 'rt-outside', 'Staging', 'dedupes by key', 2);
+      els.tracker = infoBox(back, GEO.tracker, 'rt-outside', 'Tracker', 'keeps duplicates', 2);
+
+      // supervisors
+      els.sup = {
+        '/models': supervisorBox(back, GEO.models, '/models', '/models', { crash: true }),
+        '/sessions': supervisorBox(back, GEO.sessions, '/sessions', '/sessions', { empty: 'No sessions yet. Run the ticket to start task-8.', emptyY: 120 }),
+        '/tools': supervisorBox(back, GEO.tools, '/tools', '/tools', { crash: true }),
+      };
+
+      // the wires that messages travel along
+      const T = toolBox;
+      els.taskWires = el('g', {}, wires);
+      els.reviewerWires = el('g', {}, wires);
+      wire(wires, [[560, 54], [560, GEO.sessions.y]]);
+      wire(wires, [[610, 54], [610, GEO.task.y]]);
+      wire(els.taskWires, forwardRoute('/sessions/task-8', '/models/main'));
+      wire(els.taskWires, forwardRoute('/sessions/task-8', '/models/small').slice(1));
+      wire(els.taskWires, [[GEO.task.x + GEO.task.w, ROW.task], [TOOL_BUS, ROW.task]]);
+      wire(els.taskWires, [[560, 204], [560, GEO.subagents.y]]);
+      wire(els.taskWires, [[592, GEO.task.y + GEO.task.h], [592, GEO.journal.y]]);
+      wire(els.reviewerWires, [[GEO.reviewer.x, ROW.reviewer], [MODEL_BUS, ROW.reviewer], [MODEL_BUS, ROW.task]]);
+      wire(els.reviewerWires, [[GEO.reviewer.x + GEO.reviewer.w, ROW.reviewer], [TOOL_BUS, ROW.reviewer]]);
+      wire(els.reviewerWires, [[610, 204], [610, GEO.reviewer.y]]);
+      for (const key of ['small', 'main']) wire(wires, forwardRoute(`/models/${key}`, 'providers'));
+      wire(wires, [[TOOL_BUS, T(0).y + 24], [TOOL_BUS, T(4).y + 24]]);
+      TOOLS.forEach((tool, i) => {
+        wire(wires, [[TOOL_BUS, T(i).y + 24], [T(i).x, T(i).y + 24]]);
+        if (tool.service) wire(wires, forwardRoute(`/tools/${tool.name}`, 'ledger'));
+        else wire(wires, [[T(i).x, T(i).y + 34], [WORKSPACE_LINE, T(i).y + 34]]);
       });
-      const T = actors.task, U = actors.ui;
-      const stream = polyline([[T.x, T.y + HH + T.compH], [T.x, 612], [U.x, 612], [U.x, U.y + HH + U.compH]]);
-      el('path', { d: stream.d, class: 'rt-edge rt-stream' }, edgeLayer);
-      el('text', { x: 330, y: 632, class: 'rt-boxlabel', 'text-anchor': 'middle' }, svg).textContent = 'token stream back to the client';
-      edges.push({ a: 'task', b: 'ui', ...stream });
+      wire(wires, [[WORKSPACE_LINE, T(0).y + 34], [WORKSPACE_LINE, GEO.workspace.y]]);
+      wire(wires, [[LEDGER_BUS, T(3).y + 24], [LEDGER_BUS, GEO.ledger.y]]);
+      wire(wires, [[GEO.staging.x + GEO.staging.w / 2, GEO.ledger.y + GEO.ledger.h], [GEO.staging.x + GEO.staging.w / 2, GEO.staging.y]]);
+      wire(wires, [[GEO.tracker.x + GEO.tracker.w / 2, GEO.ledger.y + GEO.ledger.h], [GEO.tracker.x + GEO.tracker.w / 2, GEO.tracker.y]]);
 
-      els.supLayer = el('g', {}, svg);
-      for (const d of DEFS) {
-        const a = actors[d.id];
-        const g = el('g', { class: 'rt-node', transform: `translate(${a.x - HW} ${a.y - HH})` }, svg);
-        if (d.sup) {
-          g.classList.add('rt-crashable');
-          g.setAttribute('tabindex', '0');
-          g.setAttribute('role', 'button');
-          g.setAttribute('aria-label', `Crash ${d.name}`);
-          g.addEventListener('click', () => crash(a, 'killed from the page'));
-          g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); crash(a, 'killed from the page'); } });
-          el('title', {}, g).textContent = `Click to crash ${d.name}`;
-        }
-        a.rect = el('rect', { width: W, height: H, class: 'rt-card' }, g);
-        el('text', { x: 12, y: 21, class: 'rt-name' }, g).textContent = d.name;
-        a.subEl = el('text', { x: 12, y: 36, class: 'rt-sub' }, g);
-        el('text', { x: 12, y: 52, class: 'rt-mlabel' }, g).textContent = 'mailbox';
-        a.slots = [];
-        for (let i = 0; i < 5; i++) {
-          const sx = 56 + i * 11;
-          const box = el('rect', { x: sx, y: 45.5, width: 9, height: 6.5, class: 'rt-mslot' }, g);
-          const flap = el('path', { d: `M${sx} 45.5l4.5 3.4 4.5-3.4`, class: 'rt-flap', style: 'display:none' }, g);
-          a.slots.push({ box, flap });
-        }
-        a.more = el('text', { x: 114, y: 52, class: 'rt-more' }, g);
-        a.bar = el('rect', { x: 0, y: H - 3, width: 0, height: 3, class: 'rt-bar' }, g);
-        a.badge = el('g', { class: 'rt-badge', transform: `translate(${W - 14} 13)` }, g);
-        el('rect', { x: -10, y: -10, width: 20, height: 20 }, a.badge);
-        a.badgeText = el('text', { 'text-anchor': 'middle', y: 4 }, a.badge);
-
-        el('rect', { x: 0, y: H, width: W, height: d.compH, class: 'rt-comp' }, g);
-        a.inSpans = {}; a.outSpans = {};
-        for (const [label, names, store, x] of [['in', d.accepts, a.inSpans, 12], ['out', d.sends, a.outSpans, 72]]) {
-          el('text', { x, y: H + 15, class: 'rt-comp-label' }, g).textContent = label;
-          names.forEach((n, i) => {
-            const t = el('text', { x, y: H + 15 + LINE * (i + 1), class: 'rt-comp-text' }, g);
-            t.textContent = n;
-            (store[n] = store[n] || []).push(t);
-          });
-        }
-      }
-      els.dotLayer = el('g', {}, svg);
-    }
-
-    // ---------- simulation ----------
-    function reset() {
-      actors = {};
-      for (const d of DEFS) {
-        actors[d.id] = { ...d, inc: 1, state: 'idle', mailbox: [], current: null, busyStart: 0, busyEnd: 0,
-          pending: new Map(), restarts: 0, restartAt: 0, reason: '', mem: {} };
-      }
-      now = 0; events = []; inflight = []; ghosts = []; flashes = []; logItems = []; msgSeq = 0;
-      journal = {}; appliedEdits = new Set(); promptCount = 0;
-      stats = { messages: 0, restarts: 0, retries: 0, dead: 0, dupes: 0 };
-      actors.session.childRestarts = [];
-      build();
-      setThread(null);
-      log('info', 'Runtime started. Send a prompt to begin.');
-    }
-
-    function at(t, fn) {
-      events.push({ t, fn });
-      events.sort((x, y) => x.t - y.t);
-    }
-    function later(actor, delay, fn) {
-      const inc = actor.inc;
-      at(now + delay, () => { if (actor.inc === inc && actor.state !== 'down') fn(); });
-    }
-    function edgeFor(a, b) {
-      return edges.find((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a));
-    }
-
-    function send(fromId, toId, kind, data, opts = {}) {
-      const from = actors[fromId], to = actors[toId];
-      const msg = { id: ++msgSeq, from: fromId, to: toId, kind, data, corr: data.corr, attempt: opts.attempt || 1,
-        fromInc: from.inc, toInc: opts.toInc ?? to.inc };
-      if (REPLY_OF[kind] || ACK_ON_PROCESS.has(kind)) from.pending.set(msg.id, msg);
-      stats.messages++;
-      const edge = edgeFor(fromId, toId);
-      const travel = reduceMotion ? 60 : 300 + edge.len * 0.9;
-      const isReply = !REPLY_OF[kind] && !ACK_ON_PROCESS.has(kind);
-      msg.cls = toId === 'ui' ? 'stream' : isReply ? 'reply' : 'request';
-      from.lastSent = { kind, t: now };
-      inflight.push({ msg, edge, reverse: edge.a !== fromId, t0: now, t1: now + travel, kind: msg.cls });
-      at(now + travel, () => deliver(msg));
-      if (opts.attempt > 1) {
-        stats.retries++;
-        log('retry', `${from.name} retried ${kind} to ${to.name}, attempt ${opts.attempt}`, msg.corr);
-      } else if (toId !== 'ui') {
-        log('msg', `${from.name} → ${to.name}  ${kind}`, msg.corr);
-      }
-      return msg;
-    }
-
-    // A reply goes to the incarnation that asked. After a restart the actor has a new address,
-    // so replies to requests made before the crash become dead letters, as they would in Erlang.
-    function reply(a, m, kind, data) {
-      return send(a.id, m.from, kind, data, { toInc: m.fromInc });
-    }
-
-    function deliver(msg) {
-      inflight = inflight.filter((f) => f.msg !== msg);
-      const to = actors[msg.to];
-      if (to.state === 'down' || to.inc !== msg.toInc) {
-        stats.dead++;
-        const [x, y] = anchor(to, actors[msg.from].x, actors[msg.from].y);
-        ghosts.push({ x, y, t0: now });
-        log('dead', `Dead letter, ${msg.kind} reached ${to.name} after it had stopped`, msg.corr);
-        return;
-      }
-      to.mailbox.push(msg);
-      pump(to);
-    }
-
-    function pump(a) {
-      if (a.state !== 'idle' || !a.mailbox.length) return;
-      const msg = a.mailbox.shift();
-      a.state = 'busy'; a.current = msg; a.busyStart = now; a.busyEnd = now + COST[a.id];
-      const inc = a.inc;
-      at(a.busyEnd, () => {
-        if (a.inc !== inc || a.state === 'down') return;
-        a.state = 'idle'; a.current = null;
-        if (ACK_ON_PROCESS.has(msg.kind)) actors[msg.from].pending.delete(msg.id);
-        for (const [id, p] of a.pending) {
-          if (p.to === msg.from && p.corr === msg.corr && REPLY_OF[p.kind] === msg.kind) a.pending.delete(id);
-        }
-        handle(a, msg);
-        pump(a);
+      // actors, in the order the Tab key reaches them
+      els.cards = {
+        '/models/small': card(front, GEO.small, { name: 'small', tag: 'titles', group: 'models', rows: 'model', crash: '/models/small', label: '/models/small' }),
+        '/models/main': card(front, GEO.main, { name: 'main', tag: 'coder and reviewer', group: 'models', rows: 'model', crash: '/models/main', label: '/models/main' }),
+      };
+      els.task = card(front, GEO.task, { name: 'task-8', tag: 'agent session, the coder', group: 'sessions', rows: 'session', crash: '/sessions/task-8', label: 'the task-8 session' });
+      els.taskInner = el('rect', { x: 0, y: 66, width: GEO.task.w, height: GEO.task.h - 66, class: 'rt-session-body' }, els.task.g);
+      els.task.g.insertBefore(els.taskInner, els.task.rect.nextSibling);
+      els.sup.subagents = supervisorBox(front, GEO.subagents, '/sessions/task-8/subagents', 'subagents',
+        { crash: true, inner: true, empty: 'no sub-agent running', emptyY: 62 });
+      els.reviewer = card(front, GEO.reviewer, { name: 'reviewer', tag: 'temporary', group: 'sessions', rows: 'session', crash: 'reviewer', label: 'the reviewer sub-agent' });
+      TOOLS.forEach((tool, i) => {
+        els.cards[`/tools/${tool.name}`] = card(front, toolBox(i), { name: tool.name, tag: tool.effect, tagClass: `rt-tag rt-eff-${tool.effect}`,
+          group: 'tools', rows: 'tool', crash: `/tools/${tool.name}`, label: `/tools/${tool.name}` });
       });
+      els.dyn = el('g', { class: 'rt-dyn' }, svg);
     }
 
-    function handle(a, m) {
-      const d = m.data, c = d.corr;
-      switch (a.id + ':' + m.kind) {
-        case 'router:prompt': send('router', 'session', 'route', d); break;
-        case 'session:route':
-          journal[c] = journal[c] || { prompt: d };
-          send('session', 'task', 'start', d);
-          break;
-        case 'task:start': {
-          const j = journal[c];
-          // Start is idempotent per incarnation, so a retried start and a resume do not run the task twice.
-          if (j.done || j.activeInc === a.inc) break;
-          j.activeInc = a.inc;
-          if (j.started) log('journal', `Task resumed ${c} from its journal`, c);
-          j.started = true;
-          if (!j.title) send('task', 'title', 'summarise', { ...d, askInc: actors.task.inc });
-          if (!j.fixed) send('task', 'coder', 'fix', { ...d, askInc: actors.task.inc });
-          else finish(c);
-          break;
-        }
-        case 'title:summarise': {
-          const busy = a.mem['t:' + c] !== undefined;
-          a.mem['t:' + c] = d.askInc;
-          if (!busy) send('title', 'fast', 'generate', { ...d, purpose: 'title' });
-          break;
-        }
-        case 'fast:generate': case 'strong:generate': reply(a, m, 'generated', d); break;
-        case 'title:generated': {
-          const target = a.mem['t:' + c] ?? d.askInc;
-          delete a.mem['t:' + c];
-          send('title', 'task', 'title', d, { toInc: target });
-          break;
-        }
-        case 'task:title':
-          if (!journal[c].title) {
-            journal[c].title = d.prompt.title;
-            send('task', 'ui', 'title', d);
-          }
-          break;
-        case 'coder:fix': {
-          // A repeated fix for work already in progress only updates who gets the answer.
-          const busy = a.mem[c] !== undefined;
-          a.mem[c] = d.askInc;
-          if (!busy) send('coder', 'strong', 'generate', { ...d, purpose: 'patch' });
-          break;
-        }
-        case 'coder:generated': send('coder', 'editor', 'edit', { ...d, key: `${c}:auth.py` }); break;
-        case 'editor:edit':
-          if (appliedEdits.has(d.key)) {
-            stats.dupes++;
-            log('journal', `Editor skipped a repeated edit, idempotency key ${d.key}`, c);
-          } else {
-            appliedEdits.add(d.key);
-          }
-          reply(a, m, 'edited', d);
-          break;
-        case 'coder:edited': send('coder', 'tests', 'run', d); break;
-        case 'tests:run': reply(a, m, 'passed', d); break;
-        case 'coder:passed': send('coder', 'judge', 'review', d); break;
-        case 'judge:review': reply(a, m, 'verdict', { ...d, ok: true }); break;
-        case 'coder:verdict': {
-          const target = a.mem[c] ?? d.askInc;
-          delete a.mem[c];
-          send('coder', 'task', 'fixed', d, { toInc: target });
-          break;
-        }
-        case 'task:fixed':
-          if (!journal[c].fixed) { journal[c].fixed = true; finish(c); }
-          break;
-        case 'ui:title': if (c === els.threadCorr) els.uiTitle = d.prompt.title; break;
-        case 'ui:token': if (c === els.threadCorr) els.uiState = 'streaming'; break;
-        case 'ui:done': if (c === els.threadCorr) els.uiState = 'done'; break;
-      }
-    }
+    // ----- drawing each frame -----
 
-    function finish(c) {
-      const task = actors.task, prompt = journal[c].prompt.prompt;
-      prompt.tokens.forEach((token, i) => later(task, i * 260, () => send('task', 'ui', 'token', { corr: c, token })));
-      later(task, prompt.tokens.length * 260, () => {
-        journal[c].done = true;
-        send('task', 'ui', 'done', { corr: c });
-        log('done', `${c} finished`, c);
+    function cellState(cell) {
+      if (!cell) return 'gone';
+      if (cell.status === 'restarting' || cell.status === 'failed') return rt.now - cell.downAt < 320 ? 'crashed' : 'restarting';
+      if (cell.status === 'stopped') return 'stopped';
+      return cell.current ? 'busy' : 'idle';
+    }
+    function drawCard(c, cell, describe) {
+      const state = cellState(cell);
+      const down = state === 'crashed' || state === 'restarting' || state === 'stopped';
+      set(c.rect, 'class', `rt-card${down ? ' rt-down' : state === 'busy' ? ' rt-busy' : ''}`);
+      let status;
+      if (state === 'crashed') status = 'crashed';
+      else if (state === 'restarting') status = 'restarting';
+      else if (state === 'stopped') status = 'stopped';
+      else if (state === 'busy' && !cell.held) status = `handling ${cell.current.msg.type}`;
+      else status = describe(cell.actor) || 'idle';
+      const room = c.opts.rows === 'model' ? c.box.w - 26 : c.box.w - 26 - 102;
+      set(c.status, 'text', fit(status, room, FONT.status));
+      set(c.status, 'class', down ? 'rt-status rt-status-down' : state === 'busy' ? 'rt-status rt-status-busy' : 'rt-status');
+      const mailbox = cell && cell.status !== 'stopped' ? cell.mailbox : [];
+      c.slots.forEach((slot, i) => {
+        const m = mailbox[i];
+        set(slot, 'class', m ? `rt-mdot rt-env-${m.msg.type === 'Step' ? 'step' : m.msg.type === 'PipeResult' ? (m.msg.error ? 'error' : 'reply') : 'request'}` : 'rt-mslot');
       });
-    }
-
-    // ---------- failures and supervision ----------
-    function crash(a, reason, quiet) {
-      if (!a.sup || a.state === 'down') return;
-      a.state = 'down'; a.inc++; a.reason = reason;
-      const lost = a.mailbox.length + (a.current ? 1 : 0);
-      a.mailbox = []; a.current = null; a.pending.clear(); a.mem = {};
-      flashes.push({ id: a.id, t0: now });
-      if (!quiet) log('crash', `${a.name} crashed (${reason})${lost ? `, ${lost} queued message${lost > 1 ? 's' : ''} lost` : ''}`);
-      if (a.id === 'session') {
-        for (const id of SESSION_CHILDREN) crash(actors[id], 'stopped with its supervisor', true);
-        log('crash', 'Session stopped its children with it');
-      }
-      supervise(a);
-    }
-
-    function supervise(a) {
-      if (a.sup === 'session') {
-        const s = actors.session;
-        if (s.state === 'down') return; // the session restarts its children when it comes back
-        s.childRestarts = s.childRestarts.filter((t) => now - t < 10000);
-        if (s.childRestarts.length >= 3) {
-          log('crash', 'Session exceeded 3 restarts in 10 s and escalated to the runtime supervisor');
-          s.childRestarts = [];
-          crash(s, 'restart intensity exceeded');
-          return;
-        }
-        s.childRestarts.push(now);
-      }
-      const backoff = Math.min(4000, 600 * 2 ** Math.min(3, a.recent || 0));
-      a.recent = (a.recent || 0) + 1;
-      later(actors.runtime, 0, () => {});
-      a.restartAt = now + backoff;
-      const inc = a.inc;
-      at(now + backoff, () => { if (a.inc === inc && a.state === 'down') restart(a); });
-      at(now + 15000, () => { a.recent = Math.max(0, (a.recent || 1) - 1); });
-    }
-
-    function restart(a) {
-      if (a.sup === 'session' && actors.session.state === 'down') return;
-      a.state = 'idle'; a.restarts++; stats.restarts++;
-      const supName = a.sup === 'session' ? 'Session' : 'Runtime supervisor';
-      log('restart', `${supName} restarted ${a.name}`);
-      els.supLines.push({ from: a.sup, to: a.id, t0: now });
-      if (a.id === 'session') {
-        SESSION_CHILDREN.forEach((id, i) => at(now + 120 * (i + 1), () => {
-          const ch = actors[id];
-          if (actors.session.state !== 'down' && ch.state === 'down') {
-            ch.state = 'idle';
-            els.supLines.push({ from: 'session', to: id, t0: now });
-          }
-        }));
-        at(now + 120 * (SESSION_CHILDREN.length + 1), () => resumeTasks());
-      }
-      if (a.id === 'task') at(now + 150, () => resumeTasks());
-      // Requesters with work outstanding at the restarted actor send it again.
-      at(now + 150, () => {
-        for (const other of Object.values(actors)) {
-          if (!other.pending || other.state === 'down') continue;
-          for (const [id, p] of [...other.pending]) {
-            if (p.to !== a.id) continue;
-            other.pending.delete(id);
-            send(other.id, a.id, p.kind, p.data, { attempt: p.attempt + 1 });
-          }
-        }
-      });
-    }
-
-    function resumeTasks() {
-      if (actors.session.state === 'down' || actors.task.state === 'down') return;
-      for (const [c, j] of Object.entries(journal)) {
-        if (j.done) continue;
-        log('journal', `Session found ${c} unfinished in the journal and restarted it`, c);
-        send('session', 'task', 'start', j.prompt);
+      set(c.more, 'text', mailbox.length > 5 ? `+${mailbox.length - 5}` : '');
+      let progress = 0;
+      if (state === 'busy') progress = cell.held ? 1 : Math.min(1, (rt.now - cell.busyFrom) / Math.max(1, cell.busyTo - cell.busyFrom));
+      set(c.bar, 'width', String(Math.round(c.box.w * progress)));
+      set(c.bar, 'class', cell && cell.held ? 'rt-bar rt-bar-held' : 'rt-bar');
+      const restarts = cell ? cell.restarts : 0;
+      set(c.badge, 'display', restarts ? '' : 'none');
+      if (restarts) {
+        set(c.badgeText, 'text', `↻${restarts}`);
+        set(c.badge, 'transform', `translate(${Math.round(23 + textWidth(c.name.textContent, FONT.name) + 7)} 20.5)`);
       }
     }
-
-    // ---------- page wiring ----------
-    function setThread(p) {
-      els.threadCorr = p ? p.corr : null;
-      els.uiTitle = '';
-      els.uiState = p ? 'waiting' : '';
-    }
-    function uiLabel() {
-      if (!els.uiState) return 'client actor';
-      const title = els.uiTitle || 'naming the thread';
-      return els.uiState === 'done' ? `✓ ${title}` : els.uiState === 'streaming' ? 'streaming the answer' : title;
-    }
-
-    function sendPrompt() {
-      const prompt = PROMPTS[promptCount % PROMPTS.length];
-      const corr = `task-${8 + promptCount}`;
-      promptCount++;
-      const data = { corr, prompt };
-      setThread(data);
-      send('ui', 'router', 'prompt', data);
-    }
-
-    const history = [];
-    function log(kind, text, corr) {
-      history.push(`${(now / 1000).toFixed(2)} ${text}${corr ? ' ' + corr : ''}`);
-      logItems.unshift({ kind, text, corr, t: now });
-      logItems.length = Math.min(logItems.length, 9);
-      els.logDirty = true;
-    }
-    function renderLog() {
-      if (!els.logDirty) return;
-      els.logDirty = false;
-      els.log.textContent = '';
-      for (const item of logItems) {
-        const li = document.createElement('li');
-        li.className = `rt-log-${item.kind}`;
-        const time = document.createElement('span');
-        time.className = 'rt-time';
-        time.textContent = `${(item.t / 1000).toFixed(1)} s`;
-        li.append(time, document.createTextNode(item.text + (item.corr ? `  (${item.corr})` : '')));
-        els.log.appendChild(li);
+    function sessionDescribe(actor) {
+      if (!actor || !actor.status) return 'starting';
+      if (FINISHED.includes(actor.status)) return `${actor.status} after ${actor.step} steps`;
+      if (actor.status === 'new') return 'starting';
+      if (actor.inFlight === 'model') return `step ${actor.step}, asking main`;
+      if (actor.inFlight === 'tools') {
+        if (actor.running.includes('request_review')) return `step ${actor.step}, waiting for the reviewer`;
+        return `step ${actor.step}, running ${[...new Set(actor.running)].join(' and ')}`;
       }
+      return `step ${actor.step}`;
     }
+    function drawSupervisor(s, cell, describe) {
+      const state = cellState(cell);
+      const down = state === 'crashed' || state === 'restarting';
+      set(s.rect, 'class', `${s.rect.getAttribute('class').replace(/ rt-down| rt-busy/g, '')}${down ? ' rt-down' : state === 'busy' ? ' rt-busy' : ''}`);
+      let desc;
+      if (down) desc = state;
+      else if (state === 'busy') desc = `handling ${cell.current.msg.type}`;
+      else desc = describe(cell);
+      set(s.desc, 'text', desc);
+      set(s.desc, 'class', down ? 'rt-col-desc rt-status-down' : state === 'busy' ? 'rt-col-desc rt-status-busy' : 'rt-col-desc');
+    }
+    const childCount = (cell) => (cell ? [...cell.children.values()].filter((c) => c.status !== 'stopped').length : 0);
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-    // ---------- rendering ----------
     function render() {
-      for (const d of DEFS) {
-        const a = actors[d.id];
-        const down = a.state === 'down';
-        a.rect.setAttribute('class', `rt-card${down ? ' rt-down' : a.state === 'busy' ? ' rt-busy' : ''}`);
-        a.subEl.textContent = down
-          ? (a.restartAt > now ? `restarting in ${((a.restartAt - now) / 1000).toFixed(1)} s` : 'waiting for supervisor')
-          : a.state === 'busy' ? `handling ${a.current.kind}`
-          : d.id === 'ui' ? uiLabel() : d.sub;
-        a.subEl.setAttribute('class', down ? 'rt-sub rt-sub-down' : a.state === 'busy' ? 'rt-sub rt-sub-busy' : 'rt-sub');
-        a.slots.forEach((s, i) => {
-          const m = a.mailbox[i];
-          s.box.setAttribute('class', m ? `rt-mdot rt-dot-${m.cls}` : 'rt-mslot');
-          s.flap.style.display = m ? '' : 'none';
-        });
-        a.more.textContent = a.mailbox.length > 5 ? `+${a.mailbox.length - 5}` : '';
-        const handling = a.state === 'busy' ? a.current.kind : null;
-        for (const [n, spans] of Object.entries(a.inSpans)) spans.forEach((sp) => sp.setAttribute('class', n === handling ? 'rt-comp-text rt-comp-hit' : 'rt-comp-text'));
-        const sent = a.lastSent && now - a.lastSent.t < 700 ? a.lastSent.kind : null;
-        for (const [n, spans] of Object.entries(a.outSpans)) spans.forEach((sp) => sp.setAttribute('class', n === sent ? 'rt-comp-text rt-comp-hit' : 'rt-comp-text'));
-        const prog = a.state === 'busy' ? Math.min(1, (now - a.busyStart) / (a.busyEnd - a.busyStart)) : 0;
-        a.bar.setAttribute('width', String(W * prog));
-        a.badge.style.display = a.restarts ? '' : 'none';
-        a.badgeText.textContent = `↻${a.restarts}`;
+      const now = rt.now;
+      // supervisors
+      for (const path of ['/models', '/tools', '/sessions']) {
+        const cell = rt.cells.get(path);
+        drawSupervisor(els.sup[path], cell, (c) => `one_for_one, ${plural(childCount(c), 'child', 'children')}`);
       }
-      els.dotLayer.textContent = '';
-      for (const f of inflight) {
-        const u = Math.min(1, (now - f.t0) / (f.t1 - f.t0));
-        const [x, y] = f.edge.at(f.reverse ? 1 - u : u);
-        const env = el('g', { transform: `translate(${x - 8} ${y - 5.5})` }, els.dotLayer);
-        el('rect', { width: 16, height: 11, class: `rt-dot rt-dot-${f.kind}` }, env);
+      // model and tool actors
+      for (const key of ['small', 'main']) {
+        drawCard(els.cards[`/models/${key}`], rt.cells.get(`/models/${key}`), (a) => {
+          if (!a) return '';
+          if (a.retryUntil > now) return `retrying in ${((a.retryUntil - now) / 1000).toFixed(2)} s`;
+          if (a.inFlight) return `${a.inFlight} in flight${a.waiting.length ? `, ${a.waiting.length} waiting` : ''}`;
+          return 'idle';
+        });
+      }
+      for (const tool of TOOLS) {
+        drawCard(els.cards[`/tools/${tool.name}`], rt.cells.get(`/tools/${tool.name}`), (a) => {
+          if (!a) return '';
+          if (a.phase) return a.phase;
+          return a.calls ? plural(a.calls, 'call', 'calls') : 'idle';
+        });
+      }
+      // the session, its sub-agent supervisor and the reviewer
+      const task = rt.cells.get(`/sessions/${rt.taskId}`);
+      const taskShown = !!task;
+      set(els.task.g, 'display', taskShown ? '' : 'none');
+      set(els.taskWires, 'display', taskShown ? '' : 'none');
+      set(els.sup['/sessions'].empty, 'display', taskShown ? 'none' : '');
+      if (!taskShown && rt.submitted && !rt.opening) {
+        set(els.sup['/sessions'].empty, 'text', rt.journalState() === 'unfinished' ? 'task-8 is unfinished, and its journal is kept.' : 'No sessions.');
+      }
+      if (taskShown) {
+        drawCard(els.task, task, sessionDescribe);
+        set(els.task.last, 'text', fit(task.actor && task.actor.last ? `“${task.actor.last}”` : '', GEO.task.w - 26, FONT.last));
+      }
+      const subagents = task && rt.cells.get(`${task.path}/subagents`);
+      set(els.sup.subagents.g, 'display', taskShown ? '' : 'none');
+      if (taskShown) {
+        if (subagents) drawSupervisor(els.sup.subagents, subagents, (c) => `${childCount(c)} of 2 children`);
+        else {
+          set(els.sup.subagents.desc, 'text', 'starts again with task-8');
+          set(els.sup.subagents.desc, 'class', 'rt-col-desc rt-status-down');
+          set(els.sup.subagents.rect, 'class', 'rt-col rt-col-inner rt-down');
+        }
+      }
+      const reviewer = rt.lastReviewer;
+      const reviewerShown = taskShown && reviewer && (reviewer.status !== 'stopped' || now - reviewer.stoppedAt < 700);
+      set(els.reviewer.g, 'display', reviewerShown ? '' : 'none');
+      set(els.reviewerWires, 'display', reviewerShown && reviewer.status !== 'stopped' ? '' : 'none');
+      set(els.sup.subagents.empty, 'display', reviewerShown ? 'none' : '');
+      if (reviewerShown) {
+        set(els.reviewer.name, 'text', reviewer.name);
+        drawCard(els.reviewer, reviewer, sessionDescribe);
+        set(els.reviewer.last, 'text', fit(reviewer.actor && reviewer.actor.last ? `“${reviewer.actor.last}”` : '', GEO.reviewer.w - 26, FONT.last));
+        set(els.reviewer.g, 'opacity', reviewer.status === 'stopped' ? String(Math.max(0, 1 - (now - reviewer.stoppedAt) / 700)) : '1');
+      }
+
+      // the ticket
+      const js = rt.journalState();
+      set(els.ticket.state, 'text', !rt.submitted ? 'not submitted yet' : js === 'finished' ? 'task-8 is done' : 'task-8');
+      set(els.ticket.line, 'text', rt.submitted ? `“${TICKET}”` : 'Run the ticket to hand it to /sessions.');
+
+      // durable state
+      const tasks = [...rt.journal.entries()];
+      const jrows = [];
+      if (now - rt.replayedAt < 2600) jrows.push([`replayed ${rt.replayedCount} events into the restarted session`, 'rt-line rt-warn']);
+      for (const [id, events] of tasks.slice(-3)) {
+        jrows.push([`${id}, ${plural(events.length, 'event', 'events')}, last ${events[events.length - 1].kind}`, 'rt-line']);
+      }
+      if (!jrows.length) jrows.push(['empty', 'rt-line rt-dim']);
+      els.journal.rows.forEach((row, i) => {
+        const r = jrows[i] || ['', 'rt-line'];
+        set(row, 'text', fit(r[0], GEO.journal.w - 26, FONT.line));
+        set(row, 'class', r[1]);
+      });
+      const lrows = [...rt.effects.entries()].slice(-3).map(([key, rec]) => [`${key} ${rec.status}`, `rt-line rt-eff-${rec.status}`]);
+      if (!lrows.length) lrows.push(['no keys yet', 'rt-line rt-dim']);
+      els.ledger.rows.forEach((row, i) => {
+        const r = lrows[i] || ['', 'rt-line'];
+        set(row, 'text', r[0]);
+        set(row, 'class', r[1]);
+      });
+
+      // outside the process
+      const pm = rt.providers.main;
+      const inFlight = pm.busy + rt.providers.small.busy;
+      set(els.providers.rows[0], 'text', inFlight ? `${plural(inFlight, 'call', 'calls')} in flight` : 'idle');
+      set(els.providers.rows[0], 'class', inFlight ? 'rt-line rt-status-busy' : 'rt-line rt-dim');
+      set(els.providers.rows[1], 'text', pm.failNext ? `main is overloaded for its next ${plural(pm.failNext, 'call', 'calls')}` : 'scripted-main and scripted-small stand in here');
+      set(els.providers.rows[1], 'class', pm.failNext ? 'rt-line rt-warn' : 'rt-line rt-dim');
+      const ws = rt.workspace;
+      const fixed = (ws.files['auth.py'] || '').includes('if user is None');
+      set(els.workspace.rows[0], 'text', fixed ? 'auth.py has the null guard' : 'auth.py lacks the null check');
+      set(els.workspace.rows[0], 'class', fixed ? 'rt-line rt-ok' : 'rt-line');
+      set(els.workspace.rows[1], 'text', ws.busy ? 'busy with a tool call' : ws.tests === 'pass' ? 'the tests pass' : ws.tests === 'fail' ? 'the tests fail' : 'tests not run yet');
+      set(els.workspace.rows[1], 'class', ws.busy ? 'rt-line rt-status-busy' : ws.tests === 'pass' ? 'rt-line rt-ok' : ws.tests === 'fail' ? 'rt-line rt-bad' : 'rt-line rt-dim');
+      const deploys = rt.staging.history.length - 1;
+      set(els.staging.rows[0], 'text', `running ${rt.staging.version}`);
+      set(els.staging.rows[1], 'text', rt.staging.loseNextAck ? 'loses its next ack' : deploys ? plural(deploys, 'deployment', 'deployments') : 'no deployments yet');
+      set(els.staging.rows[1], 'class', rt.staging.loseNextAck ? 'rt-line rt-warn' : deploys > 1 ? 'rt-line rt-bad' : deploys ? 'rt-line rt-ok' : 'rt-line rt-dim');
+      const comments = rt.tracker.comments.length;
+      set(els.tracker.rows[0], 'text', comments ? `${plural(comments, 'comment', 'comments')} on task-8` : 'no comments yet');
+      set(els.tracker.rows[0], 'class', comments > 1 ? 'rt-line rt-bad' : comments ? 'rt-line rt-ok' : 'rt-line rt-dim');
+      set(els.tracker.rows[1], 'text', rt.tracker.loseNextAck ? 'loses its next ack' : '');
+      set(els.tracker.rows[1], 'class', 'rt-line rt-warn');
+
+      // messages in flight, lost replies and journal writes
+      const dyn = els.dyn;
+      dyn.textContent = '';
+      for (const s of supLines) {
+        const age = now - s.t0;
+        if (age > 900) continue;
+        el('line', { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, class: 'rt-supline', opacity: String(1 - age / 900) }, dyn);
+      }
+      supLines = supLines.filter((s) => now - s.t0 <= 900);
+      if (!reduceMotion) {
+        for (const p of rt.pulses) {
+          const age = (now - p.t0) / 420;
+          if (age > 1) continue;
+          const y0 = GEO.task.y + GEO.task.h;
+          const y1 = GEO.journal.y;
+          const y = p.dir === 'down' ? y0 + (y1 - y0) * age : y1 + (y0 - y1) * age;
+          el('rect', { x: 588, y: y - 4, width: 8, height: 8, class: p.dir === 'down' ? 'rt-pulse' : 'rt-pulse rt-pulse-up' }, dyn);
+        }
+      }
+      for (const g of rt.ghosts) {
+        if (!g.points) continue;
+        const age = now - g.t0;
+        const [x, y] = pointAt(g.points, g.u);
+        const half = 6 + age / 70;
+        el('rect', { x: x - half, y: y - half, width: half * 2, height: half * 2, class: `rt-ghost rt-ghost-${g.cls}`, opacity: String(Math.max(0, 1 - age / 1000)) }, dyn);
+      }
+      for (const f of rt.flights) {
+        if (!f.points) continue;
+        let u = Math.min(1, (now - f.t0) / Math.max(1, f.t1 - f.t0));
+        if (f.lostAt) u = Math.min(u, f.lostAt);
+        const [x, y] = pointAt(f.points, u);
+        const env = el('g', { transform: `translate(${(x - 8).toFixed(1)} ${(y - 5.5).toFixed(1)})` }, dyn);
+        el('rect', { width: 16, height: 11, class: `rt-env rt-env-${f.cls}` }, env);
         el('path', { d: 'M0 0l8 6 8-6', class: 'rt-flap' }, env);
       }
-      ghosts = ghosts.filter((g) => now - g.t0 < 900);
-      for (const g of ghosts) {
-        const half = 6 + (now - g.t0) / 60;
-        el('rect', { x: g.x - half, y: g.y - half, width: half * 2, height: half * 2, class: 'rt-ghost', opacity: String(1 - (now - g.t0) / 900) }, els.dotLayer);
+
+      // stats, buttons and the panels below
+      for (const [key, value] of Object.entries(rt.stats)) set(els.stats[key], 'text', String(value));
+      const run = els.run;
+      let label = 'Run the ticket';
+      let disabled = false;
+      if (rt.submitted) {
+        if (js === 'finished') {
+          label = 'task-8 is done';
+          disabled = true;
+        } else if (rt.canSubmit()) label = 'Send the ticket again';
+        else if (js === 'unfinished' && !task && !rt.opening) label = 'Resume task-8 from the journal';
+        else {
+          label = 'Running task-8';
+          disabled = true;
+        }
       }
-      els.supLines = els.supLines.filter((s) => now - s.t0 < 900);
-      els.supLayer.textContent = '';
-      for (const s of els.supLines) {
-        const A = actors[s.from], B = actors[s.to];
-        el('line', { x1: A.x, y1: A.y, x2: B.x, y2: B.y, class: 'rt-supline', opacity: String(1 - (now - s.t0) / 900) }, els.supLayer);
-      }
-      for (const [k, v] of Object.entries(stats)) els.stats[k].textContent = String(v);
-      renderLog();
+      set(run, 'text', label);
+      if (run.disabled !== disabled) run.disabled = disabled;
+      set(els.ack, 'aria-pressed', String(rt.staging.loseNextAck || rt.tracker.loseNextAck));
+      set(els.overload, 'aria-pressed', String(rt.providers.main.failNext > 0));
+      renderFeeds();
     }
 
-    function advance(target) {
-      while (events.length && events[0].t <= target) {
-        const e = events.shift();
-        now = e.t;
-        e.fn();
+    // ----- the conversation and the runtime events, as in the console -----
+
+    const ROLES = { user: 'you', assistant: 'agent', tool_call: 'call', tool_result: 'result', tool_error: 'error' };
+    const QUIET = new Set(['message', 'started', 'note']);
+    const RED = new Set(['failed', 'escalated', 'runtime_failed', 'dead_letter']);
+    const AMBER = new Set(['restarted', 'resumed', 'model_retry', 'effect_unknown']);
+    const GREEN = new Set(['effect_confirmed', 'effect_skipped', 'task_finished']);
+    function feedItem(list, cls, parts) {
+      const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
+      const li = document.createElement('li');
+      li.className = cls;
+      for (const [partCls, content] of parts) {
+        const span = document.createElement('span');
+        if (partCls) span.className = partCls;
+        span.textContent = content;
+        li.append(span);
       }
-      now = target;
+      list.append(li);
+      while (list.children.length > 300) list.firstChild.remove();
+      if (atBottom) list.scrollTop = list.scrollHeight;
+    }
+    function who(data) {
+      const agent = data.agent && data.agent !== 'coder' ? ` ${data.agent}` : '';
+      return `[${data.task || ''}${agent}]`;
+    }
+    function renderFeeds() {
+      while (seen < rt.events.length) {
+        const ev = rt.events[seen++];
+        const time = `${(ev.t / 1000).toFixed(1)} s`;
+        if (ev.kind === 'note') feedItem(els.convo, 'rt-note', [['rt-time', time], ['', ev.detail]]);
+        else if (ev.kind === 'message' || ev.kind === 'title' || ev.kind === 'task_finished') {
+          const role = ev.kind === 'message' ? ROLES[ev.data.role] : ev.kind === 'title' ? 'title' : 'finished';
+          const body = ev.kind === 'task_finished' ? ev.data.status : ev.detail;
+          feedItem(els.convo, `rt-role-${role}`, [['rt-time', time], ['rt-role', role], ['rt-who', who(ev.data)], ['', body]]);
+        }
+        if (!QUIET.has(ev.kind)) {
+          const tone = RED.has(ev.kind) ? 'rt-red' : AMBER.has(ev.kind) ? 'rt-amber' : GREEN.has(ev.kind) ? 'rt-green' : '';
+          feedItem(els.log, tone, [['rt-time', time], ['rt-kind', ev.kind], ['rt-path', ev.path], ['', ev.detail]]);
+        }
+        if (ev.kind === 'restarted') {
+          const cell = rt.cells.get(ev.path);
+          const parentBox = cell && cell.parent && cell.parent.path !== '/' ? boxOf(cell.parent.path) : null;
+          const box = boxOf(ev.path);
+          if (parentBox && box) supLines.push({ x1: parentBox.x + 15, y1: parentBox.y + 17.5, x2: box.x + 13, y2: box.y + 16, t0: rt.now });
+        }
+        if (['failed', 'restarted', 'resumed', 'effect_unknown', 'escalated'].includes(ev.kind)
+          || (ev.kind === 'effect_confirmed' && ev.detail.includes('found'))
+          || (ev.kind === 'task_finished' && ev.data.task === rt.taskId)) {
+          els.announce.textContent = `${ev.kind.replace(/_/g, ' ')}, ${ev.path}, ${ev.detail}`;
+        }
+      }
+    }
+
+    function reset() {
+      rt = createRuntime({ hop, seed: 7 });
+      seen = 0;
+      supLines = [];
+      els.convo.textContent = '';
+      els.log.textContent = '';
+      els.announce.textContent = '';
+      build();
+      rt.note('Models are scripted-main and scripted-small. Run the ticket, and click an actor to crash it.');
+      render();
     }
 
     function frame(ts) {
       const dt = last ? Math.min(100, ts - last) : 16;
       last = ts;
-      advance(now + dt * speed);
+      if (speed > 0) rt.advance(dt * speed);
       render();
       requestAnimationFrame(frame);
     }
 
-    els.log = root.querySelector('[data-rt="log"]');
+    els.convo = section.querySelector('[data-rt="convo"]');
+    els.log = section.querySelector('[data-rt="log"]');
+    els.announce = section.querySelector('[data-rt="announce"]');
+    els.run = section.querySelector('[data-rt="run"]');
+    els.ack = section.querySelector('[data-rt="ack"]');
+    els.overload = section.querySelector('[data-rt="overload"]');
     els.stats = {};
-    root.querySelectorAll('[data-stat]').forEach((n) => { els.stats[n.dataset.stat] = n; });
-    els.supLines = [];
-    root.querySelector('[data-rt="send"]').addEventListener('click', sendPrompt);
-    root.querySelector('[data-rt="reset"]').addEventListener('click', () => { els.supLines = []; reset(); });
-    speed = 1;
-    root.querySelectorAll('[data-rt-speed]').forEach((b) => b.addEventListener('click', () => {
-      speed = Number(b.dataset.rtSpeed);
-      root.querySelectorAll('[data-rt-speed]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    section.querySelectorAll('[data-stat]').forEach((node) => { els.stats[node.dataset.stat] = node; });
+    els.run.addEventListener('click', () => { if (!rt.submit()) rt.resume(); });
+    els.ack.addEventListener('click', () => rt.loseNextAck(!(rt.staging.loseNextAck || rt.tracker.loseNextAck)));
+    els.overload.addEventListener('click', () => rt.overload(!(rt.providers.main.failNext > 0)));
+    section.querySelector('[data-rt="reset"]').addEventListener('click', reset);
+    section.querySelectorAll('[data-rt-speed]').forEach((button) => button.addEventListener('click', () => {
+      speed = Number(button.dataset.rtSpeed);
+      section.querySelectorAll('[data-rt-speed]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
     }));
 
     reset();
     requestAnimationFrame(frame);
 
-    // A scripted run for screenshots and demos, enabled with ?runtime-demo in the URL.
-    // ?runtime-demo=4000 fast-forwards the simulation to 4 s, which keeps screenshots deterministic.
+    // A scripted run for screenshots, enabled with ?runtime-demo in the URL. ?runtime-demo=20000 fast-forwards to
+    // 20 s, run=200 submits the ticket at 0.2 s, ack=0 and overload=0 arm the faults, and crash=task-8@effect_confirmed
+    // or crash=main@9000 crashes an actor at the first such event or at a time. debug adds the event log as text.
     const params = new URLSearchParams(location.search);
     if (params.has('runtime-demo')) {
-      // ?prompts=200,500,800 sends several prompts, which makes mailboxes fill up.
-      for (const t of (params.get('prompts') || '200').split(',')) at(Number(t), sendPrompt);
-      // ?crash=coder@2600,session@5000 schedules crashes, and defaults to the coding agent at 2.6 s.
-      for (const item of (params.get('crash') || 'coder@2600').split(',')) {
-        const [id, t] = item.split('@');
-        if (actors[id]) at(Number(t), () => crash(actors[id], 'killed from the page'));
+      const full = (name) => (name.startsWith('/') ? name : name.startsWith('task-') ? `/sessions/${name}`
+        : name === 'main' || name === 'small' ? `/models/${name}` : TOOL_INDEX[name] !== undefined ? `/tools/${name}` : `/${name}`);
+      rt.at(Number(params.get('run') || 200), () => rt.submit());
+      if (params.has('ack')) rt.at(Number(params.get('ack')), () => rt.loseNextAck(true));
+      if (params.has('overload')) rt.at(Number(params.get('overload')), () => rt.overload(true));
+      for (const item of (params.get('crash') || '').split(',').filter(Boolean)) {
+        const [name, when] = item.split('@');
+        if (/^\d+$/.test(when)) rt.at(Number(when), () => rt.crash(full(name)));
+        else {
+          let fired = false;
+          let index = 0;
+          const watch = () => {
+            for (; index < rt.events.length; index++) {
+              if (!fired && rt.events[index].kind === when) {
+                fired = true;
+                rt.crash(full(name));
+              }
+            }
+            if (!fired) rt.at(rt.now + 10, watch);
+          };
+          rt.at(0, watch);
+        }
       }
       const jump = Number(params.get('runtime-demo'));
       if (jump > 0) {
         speed = 0;
-        advance(jump);
+        rt.advance(jump);
         render();
         if (params.has('debug')) {
           const pre = document.createElement('pre');
           pre.id = 'rt-debug';
-          pre.textContent = history.join('\n');
+          pre.textContent = rt.events.filter((e) => e.kind !== 'started').map((e) => `${(e.t / 1000).toFixed(2)} ${e.kind} ${e.path} ${e.detail}`).join('\n')
+            + `\nDEPLOYS ${rt.staging.history.length - 1} COMMENTS ${rt.tracker.comments.length}`;
           document.body.appendChild(pre);
         }
-        root.scrollIntoView();
+        section.scrollIntoView();
       }
     }
   }
@@ -617,20 +1792,28 @@
 
 <style is:global>
   .rt-section { padding-block: 56px; border-block: 1px solid var(--rule); background: var(--paper-soft); }
-  .rt-inner { width: min(1400px, calc(100% - 48px)); margin-inline: auto; }
-  .rt-head { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; align-items: end; margin-bottom: 22px; }
+  .rt-inner { width: var(--site-width); margin-inline: auto; }
+  .rt-head { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 22px; }   /* the title runs the full width, with the introduction under it */
   .rt-head h2 { margin-bottom: 0; font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.04em; }
-  .rt-intro { margin: 0; color: var(--muted); font-size: 0.94rem; }
+  .rt-head-body { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 36px; align-items: center; }
+  .rt-intro { color: var(--muted); font-size: 0.94rem; }
+  .rt-intro p { margin: 0 0 12px; }
+  .rt-intro p:last-child { margin-bottom: 0; }
+  .rt-video-frame { padding: 10px; border: 1px solid var(--rule); background: var(--paper); box-shadow: 0 14px 36px rgba(23, 27, 31, 0.09); }
+  .rt-video { display: block; width: 100%; height: auto; background: var(--paper-soft); }
   .rt-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; margin-bottom: 14px; }
   .rt-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .rt-btn, .rt-speed button { min-height: 38px; padding: 0 14px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
-  .rt-btn:hover, .rt-speed button:hover { border-color: var(--blue); color: var(--blue); }
-  .rt-primary { border-color: var(--blue); background: var(--blue); color: #fff; }
-  .rt-primary:hover { background: var(--blue-dark); color: #fff; }
+  .rt-btn, .rt-speed button { min-height: 38px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 0; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+  .rt-btn:hover, .rt-speed button:hover { border-color: var(--accent); color: var(--accent); }
+  .rt-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .rt-primary:hover { background: var(--accent-dark); color: #fff; }
+  .rt-btn:disabled { border-color: var(--rule); background: var(--paper); color: var(--muted); cursor: default; }
+  .rt-btn[aria-pressed="true"] { border-color: #b26a00; background: #fff4e0; color: #7a4a00; }
+  .rt-btn[aria-pressed="true"]::before { content: "● "; color: #b26a00; }
   .rt-speed { display: inline-flex; }
   .rt-speed button + button { border-left: 0; }
   .rt-speed button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
-  .rt-btn:focus-visible, .rt-speed button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .rt-btn:focus-visible, .rt-speed button:focus-visible, .rt-feed:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .rt-stats { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; }
   .rt-stats div { display: flex; align-items: baseline; gap: 7px; }
   .rt-stats dt { color: var(--muted); font-size: 0.74rem; }
@@ -639,56 +1822,106 @@
   .rt-scroll { overflow-x: auto; }
   .rt-svg { display: block; width: 100%; min-width: 960px; height: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   .rt-hint { margin: 0; padding: 8px 14px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.76rem; }
-  .rt-box { fill: #fbfcfd; stroke: #c9d2da; stroke-dasharray: 5 5; }
-  .rt-boxlabel { fill: var(--muted); font-size: 12px; letter-spacing: 0.02em; }
-  .rt-pill rect { fill: var(--paper); stroke: #c9d2da; }
-  .rt-pill text { fill: var(--muted); font-size: 11.5px; font-weight: 600; }
-  .rt-edge { fill: none; stroke: #cfd7de; stroke-width: 1.6; }
-  .rt-stream { stroke-dasharray: 2 5; stroke-linecap: round; }
-  .rt-card { fill: var(--paper); stroke: #b9c4ce; stroke-width: 1.2; transition: fill 160ms ease, stroke 160ms ease; }
-  .rt-card.rt-busy { stroke: var(--blue); stroke-width: 1.8; }
+  .rt-swipe { display: none; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 0.76rem; }
+  .rt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .rt-kernel { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+  .rt-kernel-label { fill: var(--ink); font-size: 14px; font-weight: 700; }
+  .rt-col { fill: #f8f9fb; stroke: #7d8892; stroke-width: 1; transition: stroke 160ms ease; }
+  .rt-col-inner { fill: #f1f8f3; stroke: #2f7d4f; }
+  .rt-col.rt-down { fill: #fbeceb; stroke: #b3261e; stroke-width: 1.6; stroke-dasharray: 5 4; }
+  .rt-col.rt-busy { stroke: var(--accent); stroke-width: 1.6; }
+  .rt-col-name { fill: var(--ink); font: 700 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .rt-col-desc { fill: var(--muted); font-size: 10.5px; }
+  .rt-empty { fill: #8a949e; font-size: 11.5px; font-style: italic; }
+  .rt-store { fill: #eef1f4; stroke: #7d8892; stroke-width: 1; }
+  .rt-outside { fill: var(--paper); stroke: #4d5862; stroke-width: 1.1; stroke-dasharray: 5 4; }
+  .rt-box-title { fill: var(--ink); font-size: 13px; font-weight: 700; }
+  .rt-tag { fill: var(--muted); font-size: 10.5px; }
+  .rt-line { fill: var(--ink); font-size: 11px; }
+  .rt-dim { fill: #8a949e; }
+  .rt-warn { fill: #9a5c00; font-weight: 600; }
+  .rt-ok { fill: #2f7d4f; font-weight: 600; }
+  .rt-bad { fill: #b3261e; font-weight: 600; }
+  .rt-wire { fill: none; stroke: #c6ced6; stroke-width: 1.3; }
+  .rt-session-body { fill: #f1f8f3; stroke: none; }
+
+  .rt-card { fill: var(--paper); stroke: #9aa6b1; stroke-width: 1.2; transition: fill 160ms ease, stroke 160ms ease; }
+  .rt-card.rt-busy { stroke: var(--accent); stroke-width: 1.8; }
   .rt-card.rt-down { fill: #fbeceb; stroke: #b3261e; stroke-width: 1.8; stroke-dasharray: 4 3; }
   .rt-crashable { cursor: pointer; outline: none; }
-  .rt-crashable:hover .rt-card:not(.rt-down), .rt-crashable:focus-visible .rt-card:not(.rt-down) { stroke: #b3261e; stroke-width: 1.8; }
-  .rt-name { fill: var(--ink); font-size: 13px; font-weight: 650; }
-  .rt-sub { fill: var(--muted); font-size: 10.5px; }
-  .rt-sub-down { fill: #b3261e; font-weight: 600; }
-  .rt-comp { fill: #fafbfc; stroke: #b9c4ce; stroke-width: 1.2; }
-  .rt-comp-text { fill: var(--ink); font-size: 9.5px; }
-  .rt-comp-label { fill: #8a949e; font-size: 8.5px; letter-spacing: 0.06em; }
-  .rt-comp-hit { fill: var(--blue); font-weight: 700; }
+  .rt-crashable:hover > .rt-card:not(.rt-down), .rt-crashable:focus-visible > .rt-card:not(.rt-down),
+  .rt-crashable:hover > .rt-col:not(.rt-down), .rt-crashable:focus-visible > .rt-col:not(.rt-down) { stroke: #b3261e; stroke-width: 2; }
+  .rt-name { fill: var(--ink); font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .rt-status { fill: var(--muted); font-size: 11px; }
+  .rt-status-busy { fill: var(--accent); font-weight: 600; }
+  .rt-status-down { fill: #b3261e; font-weight: 600; }
+  .rt-last { fill: #4b555e; font-size: 10.5px; font-style: italic; }
+  .rt-dot-sup { fill: var(--ink); }
+  .rt-dot-models { fill: #6b4fbb; }
+  .rt-dot-sessions { fill: #2f7d4f; }
+  .rt-dot-tools { fill: #a86b00; }
+  .rt-eff-pure { fill: var(--muted); }
+  .rt-eff-idempotent { fill: var(--accent); }
+  .rt-eff-compensable { fill: #9a5c00; font-weight: 600; }
+  .rt-eff-irreversible { fill: #b3261e; font-weight: 600; }
+  .rt-eff-pending { fill: var(--accent); }
+  .rt-eff-unknown { fill: #9a5c00; font-weight: 600; }
+  .rt-eff-confirmed { fill: #2f7d4f; }
   .rt-mlabel { fill: #8a949e; font-size: 9px; letter-spacing: 0.04em; }
   .rt-mslot { fill: #fff; stroke: #c9d2da; stroke-width: 1; }
   .rt-mdot { stroke: none; }
-  .rt-sub-busy { fill: var(--blue); font-weight: 600; }
-  .rt-more { fill: var(--blue); font-size: 10px; font-weight: 700; }
-  .rt-bar { fill: var(--blue); }
-  .rt-badge rect { fill: #b26a00; }
-  .rt-badge text { fill: #fff; font-size: 10px; font-weight: 700; }
-  .rt-dot { stroke: #fff; stroke-width: 1.2; }
+  .rt-more { fill: var(--accent); font-size: 10px; font-weight: 700; }
+  .rt-bar { fill: var(--accent); }
+  .rt-bar-held { fill: #b3a3e0; }
+  .rt-badge-box { fill: #b26a00; }
+  .rt-badge-text { fill: #fff; font-size: 10px; font-weight: 700; }
+  .rt-env { stroke: #fff; stroke-width: 1.2; }
   .rt-flap { fill: none; stroke: #fff; stroke-width: 1.3; stroke-linejoin: round; }
-  .rt-dot-request { fill: var(--blue); }
-  .rt-dot-reply { fill: #2f7d4f; }
-  .rt-dot-stream { fill: #b26a00; }
+  .rt-env-request { fill: var(--accent); }
+  .rt-env-reply { fill: #2f7d4f; }
+  .rt-env-error { fill: #b3261e; }
+  .rt-env-step { fill: #9aa6b1; }
   .rt-ghost { fill: none; stroke: #8a949e; stroke-width: 1.5; }
+  .rt-ghost-reply { stroke: #b26a00; }
+  .rt-pulse { fill: #7d8892; }
+  .rt-pulse-up { fill: #b26a00; }
   .rt-supline { stroke: #b26a00; stroke-width: 2; stroke-dasharray: 6 4; }
-  .rt-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 22px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule); list-style: none; color: var(--muted); font-size: 0.76rem; }
+
+  .rt-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule); list-style: none; color: var(--muted); font-size: 0.76rem; }
   .rt-legend li { display: inline-flex; align-items: center; gap: 7px; line-height: 1.2; }
   .rt-legend svg { display: block; width: auto; height: 12px; flex: none; }
-  .rt-bottom { margin-top: 16px; }
-  .rt-log-wrap { padding: 16px 18px; border: 1px solid var(--rule); background: var(--paper); }
-  .rt-label { margin: 0 0 8px; color: var(--blue); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; }
-  .rt-log { margin: 0; padding: 0; list-style: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; line-height: 1.75; }
-  .rt-log li { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-  .rt-time { display: inline-block; width: 4.6em; color: #9aa4ad; }
-  .rt-log-crash { color: #b3261e !important; }
-  .rt-log-restart { color: #b26a00 !important; }
-  .rt-log-retry { color: var(--blue) !important; }
-  .rt-log-dead { color: #6b737b !important; font-style: italic; }
-  .rt-log-journal, .rt-log-done { color: #2f7d4f !important; }
+  .rt-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  .rt-panel { min-width: 0; padding: 14px 16px; border: 1px solid var(--rule); background: var(--paper); }
+  .rt-label { margin: 0 0 8px; color: var(--accent); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; }
+  .rt-feed { height: 18.5rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; line-height: 1.7; }
+  .rt-feed li { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+  .rt-feed li span + span { margin-left: 0.6em; }
+  .rt-time { display: inline-block; width: 6ch; color: #9aa4ad; }
+  .rt-role { display: inline-block; width: 8ch; text-align: right; font-weight: 700; }
+  .rt-kind { display: inline-block; min-width: 16ch; font-weight: 700; }
+  .rt-who, .rt-path { color: #6b737b; }
+  .rt-path { color: #13808a; }
+  .rt-note { color: var(--muted); font-style: italic; }
+  .rt-role-you .rt-role { color: #13808a; }
+  .rt-role-agent .rt-role { color: #2f7d4f; }
+  .rt-role-call .rt-role, .rt-role-call { color: #8a5a00; }
+  .rt-role-result { color: #6b737b; }
+  .rt-role-error, .rt-role-error .rt-role { color: #b3261e; }
+  .rt-role-title .rt-role { color: #6b4fbb; }
+  .rt-role-finished .rt-role { color: var(--ink); }
+  .rt-red { color: #b3261e; }
+  .rt-amber { color: #9a5c00; }
+  .rt-green { color: #2f7d4f; }
   @media (max-width: 760px) {
     .rt-inner { width: calc(100% - 32px); }
     .rt-head { grid-template-columns: 1fr; gap: 14px; }
-    .rt-log li { white-space: normal; }
+    .rt-head-body { grid-template-columns: 1fr; gap: 18px; }
+    .rt-bottom { grid-template-columns: 1fr; }
+    .rt-feed { height: 16rem; }
+    .rt-feed li { white-space: normal; }
+    .rt-kind { min-width: 0; }
+    .rt-svg { min-width: 1080px; }
+    .rt-swipe { display: block; }
   }
 </style>

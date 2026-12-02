@@ -18,19 +18,18 @@ const chapters = [
   { number: 12, title: 'Mailboxes, Backpressure, and Resource Governance' },
   { number: 13, title: 'Clustering, Sharding, and Virtual Actors' },
   { number: 14, title: 'Coordination Protocols Inside and Between Agents' },
-  { number: 15, title: 'Learned Routing and Dispatch' },
-  { number: 16, title: 'Adaptive Reasoning Effort and Compute Budgets' },
-  { number: 17, title: 'Tracing and Diagnosing Message-Driven Agents' },
-  { number: 18, title: 'Security, Isolation, and Governance' },
-  { number: 19, title: 'Testing and Benchmarking Agent Runtimes' },
+  { number: 15, title: 'Learned Routing and Adaptive Reasoning Effort' },
+  { number: 16, title: 'Tracing and Diagnosing Message-Driven Agents' },
+  { number: 17, title: 'Security, Isolation, and Governance' },
+  { number: 18, title: 'Testing and Benchmarking Agent Runtimes' },
 ];
 const parts = [
   { number: 'I', title: 'Foundations', description: 'The actor model as an execution model for agent systems.', range: [1, 4] },
   { number: 'II', title: 'Building the Harness', description: 'Model, tool and memory components become actors.', range: [5, 7] },
   { number: 'III', title: 'Reliability', description: 'Supervision, durable sessions, and safe handling of side effects.', range: [8, 11] },
   { number: 'IV', title: 'Scale and Coordination', description: 'Flow control, sharding, and coordination protocols.', range: [12, 14] },
-  { number: 'V', title: 'Adaptive Runtimes', description: 'Learning to route work and allocate reasoning effort.', range: [15, 16] },
-  { number: 'VI', title: 'Production', description: 'Tracing, security, and trustworthy runtime benchmarks.', range: [17, 19] },
+  { number: 'V', title: 'Adaptive Runtimes', description: 'Learning to route work and allocate reasoning effort.', range: [15, 15] },
+  { number: 'VI', title: 'Production', description: 'Tracing, security, and trustworthy runtime benchmarks.', range: [16, 18] },
 ];
 ---
 <BaseLayout>
@@ -55,9 +54,9 @@ const parts = [
     <section class="hero page-width">
       <div class="hero-grid">
         <div class="hero-title">
-          <p class="section-label hero-status">Book in progress</p>
           <h1>Agents<br />as Actors</h1>
           <p class="hero-authors"><a href="https://nenuadrian.com/">Adrian Mircea Nenu</a> <em>and</em> <a href="https://mingfeisun.github.io/">Mingfei Sun</a></p>
+          <p class="hero-status">This book is a work in progress.</p>
         </div>
         <div class="hero-copy">
           <p class="subtitle">Building reliable AI agent runtimes with supervision, durable state, and message passing.</p>
@@ -112,6 +111,7 @@ const parts = [
         ))}
       </div>
     </section>
+
 
     <section class="notebooks-section page-width" id="notebooks">
       <div class="notebooks-copy">
