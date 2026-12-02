@@ -13,7 +13,7 @@ def test_the_ticket_agent_fixes_reviews_deploys_and_reports(tmp_path):
     async def main():
         runtime = await Runtime(RuntimeConfig(tmp_path)).start()
         task = await runtime.submit(SAMPLE_TICKET)
-        assert task == "task-8"
+        assert task == "TICKET-42"
         event = await runtime.wait(task, timeout=30)
         history = list(runtime.system.events.history)
         await runtime.stop()
@@ -51,7 +51,7 @@ def test_a_crashed_session_resumes_from_its_journal(tmp_path):
 
         def crash_after_deploy(event):
             if is_deploy_result(event):
-                asyncio.get_running_loop().call_soon(runtime.system.crash, "/sessions/task-8", "crash in a test")
+                asyncio.get_running_loop().call_soon(runtime.system.crash, "/sessions/TICKET-42", "crash in a test")
 
         runtime.system.events.subscribe(crash_after_deploy)
         task = await runtime.submit(SAMPLE_TICKET)
@@ -59,7 +59,7 @@ def test_a_crashed_session_resumes_from_its_journal(tmp_path):
         history = list(runtime.system.events.history)
         await runtime.stop()
         assert event.data["status"] == "done"
-        assert any(e.kind == "resumed" and e.path == "/sessions/task-8" for e in history)
+        assert any(e.kind == "resumed" and e.path == "/sessions/TICKET-42" for e in history)
         assert [e.kind for e in history].count("compacted") == 1  # the replay reuses the journalled summary
         assert runtime.staging.deploy_count == 1
         assert len(runtime.tracker.comments(task)) == 1
@@ -97,14 +97,14 @@ def test_an_uncertain_effect_without_a_lookup_is_not_retried(tmp_path):
         tool = Tool("charge", "Charge the customer.", {"type": "object"}, EffectClass.IRREVERSIBLE, charge)
         ledger = EffectLedger(Journal(tmp_path / "journal.db"))
         try:
-            await ledger.run("task-1/charge", tool, {})
+            await ledger.run("TICKET-35/charge", tool, {})
         except ToolError as error:
             return error
         return None
 
     error = asyncio.run(main())
     assert error is not None and "reconciliation" in str(error)
-    assert runs == ["task-1/charge"]
+    assert runs == ["TICKET-35/charge"]
 
 
 def test_an_irreversible_call_waits_for_a_person(tmp_path):
@@ -144,7 +144,7 @@ def test_an_approval_is_not_asked_again_after_a_crash(tmp_path):
                 loop.create_task(runtime.decide(event.data["call_id"], True))
             elif event.kind == "message" and event.data.get("tool") == "comment_on_ticket" and not crashed:
                 crashed.append(event)
-                loop.call_soon(runtime.system.crash, "/sessions/task-8", "crash in a test")
+                loop.call_soon(runtime.system.crash, "/sessions/TICKET-42", "crash in a test")
 
         runtime.system.events.subscribe(react)
         task = await runtime.submit(SAMPLE_TICKET)

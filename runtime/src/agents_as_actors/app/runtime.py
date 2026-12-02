@@ -234,8 +234,8 @@ class Runtime:
 
     def next_task_id(self) -> str:
         numbers = [int(task.split("-")[1]) for task in self.journal.tasks()
-                   if task.startswith("task-") and "." not in task and task.split("-")[1].isdigit()]
-        return f"task-{max(numbers, default=7) + 1}"
+                   if task.startswith("TICKET-") and "." not in task and task.split("-")[1].isdigit()]
+        return f"TICKET-{max(numbers, default=41) + 1}"
 
     async def _session(self, task_id: str):
         spec, journal = self.coder_spec(), self.journal

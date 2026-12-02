@@ -14,11 +14,11 @@ def test_the_console_runs_the_ticket_and_asks_for_approval(tmp_path):
             await pilot.pause(0.2)
             assert app.waiting
             await pilot.press("y")
-            event = await app.runtime.wait("task-8", timeout=30)
+            event = await app.runtime.wait("TICKET-42", timeout=30)
             await pilot.pause(0.5)
             assert event.data["status"] == "done"
             assert not app.waiting
-            assert {"/models/main", "/approvals", "/tools/comment_on_ticket", "/sessions/task-8"} <= set(app.nodes)
+            assert {"/models/main", "/approvals", "/tools/comment_on_ticket", "/sessions/TICKET-42"} <= set(app.nodes)
             assert len(app.query_one("#conversation").lines) > 10
 
     asyncio.run(main())

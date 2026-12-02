@@ -65,29 +65,22 @@
       </dl>
     </div>
 
+    <ul class="rt-legend" aria-label="Legend">
+        <li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" class="rt-dot-sup" /></svg>actor</li>
+        <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" class="rt-store" /></svg>durable state</li>
+        <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" class="rt-outside" /></svg>outside the process</li>
+        <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-request" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>request</li>
+        <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-reply" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>reply</li>
+        <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-error" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>error</li>
+        <li><svg viewBox="0 0 40 12" aria-hidden="true"><rect x="1" y="2.5" width="10" height="7" class="rt-mdot rt-env-request" /><rect x="14" y="2.5" width="10" height="7" class="rt-mdot rt-env-step" /><rect x="27" y="2.5" width="10" height="7" class="rt-mslot" /></svg>mailbox, messages waiting their turn</li>
+        <li><svg viewBox="0 0 30 12" aria-hidden="true"><rect x="0" y="8" width="22" height="3" class="rt-bar" /></svg>handling one message</li>
+        <li><svg viewBox="0 0 26 14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" class="rt-badge-box" /><text x="13" y="10.5" text-anchor="middle" class="rt-badge-text">↻1</text></svg>restarts</li>
+        <li><svg viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" class="rt-card rt-down" /></svg>crashed or restarting</li>
+      </ul>
     <div class="rt-stage">
       <p class="rt-swipe">Swipe the diagram sideways to see all of the runtime.</p>
       <div class="rt-scroll">
         <svg class="rt-svg" viewBox="0 0 1200 650" role="group" aria-label="The runtime's actor tree, journal, effect ledger and the systems outside it. Actors that can be crashed are buttons, reached with Tab, and Enter crashes them."></svg>
-      </div>
-      <div class="rt-foot">
-        <p class="rt-hint">
-          Each actor takes one message at a time from its mailbox. Click an actor, or press Enter on it, to crash it, as c does
-          in the console, and the first three buttons match its r, a and o keys. Try crashing task-8 just after it deploys, or
-          main while it answers, and then read the runtime events.
-        </p>
-        <ul class="rt-legend" aria-label="Legend">
-          <li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" class="rt-dot-sup" /></svg>actor</li>
-          <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" class="rt-store" /></svg>durable state</li>
-          <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" class="rt-outside" /></svg>outside the process</li>
-          <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-request" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>request</li>
-          <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-reply" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>reply</li>
-          <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-error" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>error</li>
-          <li><svg viewBox="0 0 40 12" aria-hidden="true"><rect x="1" y="2.5" width="10" height="7" class="rt-mdot rt-env-request" /><rect x="14" y="2.5" width="10" height="7" class="rt-mdot rt-env-step" /><rect x="27" y="2.5" width="10" height="7" class="rt-mslot" /></svg>mailbox, messages waiting their turn</li>
-          <li><svg viewBox="0 0 30 12" aria-hidden="true"><rect x="0" y="8" width="22" height="3" class="rt-bar" /></svg>handling one message</li>
-          <li><svg viewBox="0 0 26 14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" class="rt-badge-box" /><text x="13" y="10.5" text-anchor="middle" class="rt-badge-text">↻1</text></svg>restarts</li>
-          <li><svg viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" class="rt-card rt-down" /></svg>crashed or restarting</li>
-        </ul>
       </div>
       <p class="rt-sr" aria-live="polite" data-rt="announce"></p>
     </div>
@@ -296,7 +289,7 @@
       tracker: { comments: [], loseNextAck: false, busy: 0 },
       workspace: { files: { 'auth.py': AUTH_PY, 'test_auth.py': TEST_AUTH_PY }, tests: '', busy: 0 },
       providers: { main: { name: 'scripted-main', failNext: 0, busy: 0 }, small: { name: 'scripted-small', failNext: 0, busy: 0 } },
-      taskId: 'task-8', submitted: false, opening: false, lastReviewer: null, replayedAt: -1e9, replayedCount: 0,
+      taskId: 'TICKET-42', submitted: false, opening: false, lastReviewer: null, replayedAt: -1e9, replayedCount: 0,
     };
 
     // ----- time -----
@@ -1385,7 +1378,7 @@
       // supervisors
       els.sup = {
         '/models': supervisorBox(back, GEO.models, '/models', '/models', { crash: true }),
-        '/sessions': supervisorBox(back, GEO.sessions, '/sessions', '/sessions', { empty: 'No sessions yet. Run the ticket to start task-8.', emptyY: 120 }),
+        '/sessions': supervisorBox(back, GEO.sessions, '/sessions', '/sessions', { empty: 'No sessions yet. Run the ticket to start TICKET-42.', emptyY: 120 }),
         '/tools': supervisorBox(back, GEO.tools, '/tools', '/tools', { crash: true }),
       };
 
@@ -1395,8 +1388,8 @@
       els.reviewerWires = el('g', {}, wires);
       wire(wires, [[560, 54], [560, GEO.sessions.y]]);
       wire(wires, [[610, 54], [610, GEO.task.y]]);
-      wire(els.taskWires, forwardRoute('/sessions/task-8', '/models/main'));
-      wire(els.taskWires, forwardRoute('/sessions/task-8', '/models/small').slice(1));
+      wire(els.taskWires, forwardRoute('/sessions/TICKET-42', '/models/main'));
+      wire(els.taskWires, forwardRoute('/sessions/TICKET-42', '/models/small').slice(1));
       wire(els.taskWires, [[GEO.task.x + GEO.task.w, ROW.task], [TOOL_BUS, ROW.task]]);
       wire(els.taskWires, [[560, 204], [560, GEO.subagents.y]]);
       wire(els.taskWires, [[592, GEO.task.y + GEO.task.h], [592, GEO.journal.y]]);
@@ -1420,10 +1413,10 @@
         '/models/small': card(front, GEO.small, { name: 'small', tag: 'titles', group: 'models', rows: 'model', crash: '/models/small', label: '/models/small' }),
         '/models/main': card(front, GEO.main, { name: 'main', tag: 'coder and reviewer', group: 'models', rows: 'model', crash: '/models/main', label: '/models/main' }),
       };
-      els.task = card(front, GEO.task, { name: 'task-8', tag: 'agent session, the coder', group: 'sessions', rows: 'session', crash: '/sessions/task-8', label: 'the task-8 session' });
+      els.task = card(front, GEO.task, { name: 'TICKET-42', tag: 'agent session, the coder', group: 'sessions', rows: 'session', crash: '/sessions/TICKET-42', label: 'the TICKET-42 session' });
       els.taskInner = el('rect', { x: 0, y: 66, width: GEO.task.w, height: GEO.task.h - 66, class: 'rt-session-body' }, els.task.g);
       els.task.g.insertBefore(els.taskInner, els.task.rect.nextSibling);
-      els.sup.subagents = supervisorBox(front, GEO.subagents, '/sessions/task-8/subagents', 'subagents',
+      els.sup.subagents = supervisorBox(front, GEO.subagents, '/sessions/TICKET-42/subagents', 'subagents',
         { crash: true, inner: true, empty: 'no sub-agent running', emptyY: 62 });
       els.reviewer = card(front, GEO.reviewer, { name: 'reviewer', tag: 'temporary', group: 'sessions', rows: 'session', crash: 'reviewer', label: 'the reviewer sub-agent' });
       TOOLS.forEach((tool, i) => {
@@ -1526,7 +1519,7 @@
       set(els.taskWires, 'display', taskShown ? '' : 'none');
       set(els.sup['/sessions'].empty, 'display', taskShown ? 'none' : '');
       if (!taskShown && rt.submitted && !rt.opening) {
-        set(els.sup['/sessions'].empty, 'text', rt.journalState() === 'unfinished' ? 'task-8 is unfinished, and its journal is kept.' : 'No sessions.');
+        set(els.sup['/sessions'].empty, 'text', rt.journalState() === 'unfinished' ? 'TICKET-42 is unfinished, and its journal is kept.' : 'No sessions.');
       }
       if (taskShown) {
         drawCard(els.task, task, sessionDescribe);
@@ -1537,7 +1530,7 @@
       if (taskShown) {
         if (subagents) drawSupervisor(els.sup.subagents, subagents, (c) => `${childCount(c)} of 2 children`);
         else {
-          set(els.sup.subagents.desc, 'text', 'starts again with task-8');
+          set(els.sup.subagents.desc, 'text', 'starts again with TICKET-42');
           set(els.sup.subagents.desc, 'class', 'rt-col-desc rt-status-down');
           set(els.sup.subagents.rect, 'class', 'rt-col rt-col-inner rt-down');
         }
@@ -1556,7 +1549,7 @@
 
       // the ticket
       const js = rt.journalState();
-      set(els.ticket.state, 'text', !rt.submitted ? 'not submitted yet' : js === 'finished' ? 'task-8 is done' : 'task-8');
+      set(els.ticket.state, 'text', !rt.submitted ? 'not submitted yet' : js === 'finished' ? 'TICKET-42 is done' : 'TICKET-42');
       set(els.ticket.line, 'text', rt.submitted ? `“${TICKET}”` : 'Run the ticket to hand it to /sessions.');
 
       // durable state
@@ -1598,7 +1591,7 @@
       set(els.staging.rows[1], 'text', rt.staging.loseNextAck ? 'loses its next ack' : deploys ? plural(deploys, 'deployment', 'deployments') : 'no deployments yet');
       set(els.staging.rows[1], 'class', rt.staging.loseNextAck ? 'rt-line rt-warn' : deploys > 1 ? 'rt-line rt-bad' : deploys ? 'rt-line rt-ok' : 'rt-line rt-dim');
       const comments = rt.tracker.comments.length;
-      set(els.tracker.rows[0], 'text', comments ? `${plural(comments, 'comment', 'comments')} on task-8` : 'no comments yet');
+      set(els.tracker.rows[0], 'text', comments ? `${plural(comments, 'comment', 'comments')} on TICKET-42` : 'no comments yet');
       set(els.tracker.rows[0], 'class', comments > 1 ? 'rt-line rt-bad' : comments ? 'rt-line rt-ok' : 'rt-line rt-dim');
       set(els.tracker.rows[1], 'text', rt.tracker.loseNextAck ? 'loses its next ack' : '');
       set(els.tracker.rows[1], 'class', 'rt-line rt-warn');
@@ -1646,12 +1639,12 @@
       let disabled = false;
       if (rt.submitted) {
         if (js === 'finished') {
-          label = 'task-8 is done';
+          label = 'TICKET-42 is done';
           disabled = true;
         } else if (rt.canSubmit()) label = 'Send the ticket again';
-        else if (js === 'unfinished' && !task && !rt.opening) label = 'Resume task-8 from the journal';
+        else if (js === 'unfinished' && !task && !rt.opening) label = 'Resume TICKET-42 from the journal';
         else {
-          label = 'Running task-8';
+          label = 'Running TICKET-42';
           disabled = true;
         }
       }
@@ -1756,11 +1749,11 @@
     requestAnimationFrame(frame);
 
     // A scripted run for screenshots, enabled with ?runtime-demo in the URL. ?runtime-demo=20000 fast-forwards to
-    // 20 s, run=200 submits the ticket at 0.2 s, ack=0 and overload=0 arm the faults, and crash=task-8@effect_confirmed
+    // 20 s, run=200 submits the ticket at 0.2 s, ack=0 and overload=0 arm the faults, and crash=TICKET-42@effect_confirmed
     // or crash=main@9000 crashes an actor at the first such event or at a time. debug adds the event log as text.
     const params = new URLSearchParams(location.search);
     if (params.has('runtime-demo')) {
-      const full = (name) => (name.startsWith('/') ? name : name.startsWith('task-') ? `/sessions/${name}`
+      const full = (name) => (name.startsWith('/') ? name : name.startsWith('TICKET-') ? `/sessions/${name}`
         : name === 'main' || name === 'small' ? `/models/${name}` : TOOL_INDEX[name] !== undefined ? `/tools/${name}` : `/${name}`);
       rt.at(Number(params.get('run') || 200), () => rt.submit());
       if (params.has('ack')) rt.at(Number(params.get('ack')), () => rt.loseNextAck(true));
@@ -1820,14 +1813,16 @@
   .rt-badge:hover .rt-badge-label { color: var(--accent-dark); }
   .rt-video-frame { padding: 10px; border: 1px solid var(--rule); background: var(--paper); }
   .rt-video { display: block; width: 100%; height: auto; background: var(--paper-soft); }
-  /* The buttons and the counters share one ruled rectangle, half each, with 1px gaps over a darker rule as dividers. */
-  .rt-controls { --rt-line: #c3c8cf; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1px; margin-bottom: 16px; border: 1px solid var(--rt-line); background: var(--rt-line); }
+  /* The buttons and the counters share one ruled rectangle, half each. The box draws its top and left edges and each
+     cell draws its own right and bottom borders, which browsers keep a whole pixel wide at any width. */
+  .rt-controls { --rt-line: #aeb5be; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 16px; border-top: 1px solid var(--rt-line); border-left: 1px solid var(--rt-line); }
   /* Three actions over the three speeds, with Reset beside both rows, and 1px gaps over the rule colour as dividers. */
   .rt-buttons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.15fr) auto; }
-  .rt-buttons, .rt-stats, .rt-speed { gap: 1px; background: var(--rt-line); }
+  .rt-buttons, .rt-stats, .rt-speed { gap: 0; }
+  .rt-btn, .rt-speed button, .rt-stats div { border-right: 1px solid var(--rt-line); border-bottom: 1px solid var(--rt-line); }
   .rt-buttons [data-rt="reset"] { grid-column: 4; grid-row: 1 / span 2; }
   .rt-speed { display: grid; grid-column: 1 / span 3; grid-row: 2; grid-template-columns: subgrid; }
-  .rt-btn, .rt-speed button { min-height: 46px; padding: 6px 12px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; line-height: 1.25; cursor: pointer; }
+  .rt-btn, .rt-speed button { min-height: 46px; padding: 6px 12px; border-top: 0; border-left: 0; border-radius: 0; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; line-height: 1.25; cursor: pointer; }
   .rt-btn:hover, .rt-speed button:hover { background: var(--paper-soft); color: var(--accent); }
   .rt-primary { background: var(--accent); color: #fff; }
   .rt-primary:hover { background: var(--accent-dark); color: #fff; }
@@ -1845,8 +1840,6 @@
   .rt-stage { background: var(--paper); }
   .rt-scroll { overflow-x: auto; }
   .rt-svg { display: block; width: 100%; min-width: 960px; height: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  .rt-foot { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 1px; margin-top: 12px; border: 1px solid var(--rule); background: var(--rule); }
-  .rt-hint { margin: 0; padding: 12px 14px; background: var(--paper); color: var(--muted); font-size: 0.76rem; }
   .rt-swipe { display: none; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 0.76rem; }
   .rt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -1913,7 +1906,7 @@
   .rt-pulse-up { fill: #b26a00; }
   .rt-supline { stroke: #b26a00; stroke-width: 2; stroke-dasharray: 6 4; }
 
-  .rt-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-content: center; gap: 8px 18px; margin: 0; padding: 12px 14px; background: var(--paper); list-style: none; color: var(--muted); font-size: 0.74rem; }
+  .rt-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 18px; margin: 0 0 18px; padding: 0; list-style: none; color: var(--muted); font-size: 0.74rem; }
   .rt-legend li { display: inline-flex; align-items: center; gap: 7px; line-height: 1.2; }
   .rt-legend svg { display: block; width: auto; height: 12px; flex: none; }
   .rt-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
@@ -1943,8 +1936,7 @@
     .rt-head { grid-template-columns: 1fr; gap: 14px; }
     .rt-head-body { grid-template-columns: 1fr; gap: 18px; }
     .rt-bottom { grid-template-columns: 1fr; }
-    .rt-foot { grid-template-columns: 1fr; }
-    .rt-controls { grid-template-columns: minmax(0, 1fr); }
+      .rt-controls { grid-template-columns: minmax(0, 1fr); }
     .rt-btn, .rt-speed button { padding: 6px 8px; white-space: normal; line-height: 1.25; hyphens: auto; overflow-wrap: anywhere; }
     .rt-feed { height: 16rem; }
     .rt-feed li { white-space: normal; }

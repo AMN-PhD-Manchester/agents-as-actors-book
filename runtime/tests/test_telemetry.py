@@ -22,7 +22,7 @@ def test_a_task_exports_one_trace_with_agent_model_and_tool_spans(tmp_path):
         def crash_after_deploy(event):
             if event.kind == "message" and event.data.get("tool") == "deploy_to_staging" and \
                     event.data.get("role") == "tool_result":
-                asyncio.get_running_loop().call_soon(runtime.system.crash, "/sessions/task-8", "crash in a test")
+                asyncio.get_running_loop().call_soon(runtime.system.crash, "/sessions/TICKET-42", "crash in a test")
 
         runtime.system.events.subscribe(crash_after_deploy)
         await runtime.wait(await runtime.submit(SAMPLE_TICKET), timeout=30)

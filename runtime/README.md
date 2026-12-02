@@ -41,7 +41,7 @@ The actor tree looks like this while a ticket runs.
 │   ├── mcp__conventions__search_conventions
 │   └── quarantine      reads tickets from outside the team
 └── sessions
-    └── task-8          the coder
+    └── TICKET-42       the coder
         └── subagents
             └── reviewer-call_4_1
 ```
@@ -132,14 +132,14 @@ The simulator runs the whole runtime on an event loop whose clock jumps to the n
 
 Press `r` to run the ticket, or `i` for the outsider's ticket. While it runs, select an actor in the tree with the arrow keys and press `c` to crash it. The reply being written shows under the conversation, and when a tool call waits for approval, press `y` to approve or `n` to decline.
 
-- Crashing `task-8` restarts the session, which replays its journal and carries on from the last recorded step. Staging and the tracker each still see one change.
+- Crashing `TICKET-42` restarts the session, which replays its journal and carries on from the last recorded step. Staging and the tracker each still see one change.
 - Crashing `models/main` fails the call in flight. The session crashes in turn, its supervisor restarts it, and it asks again.
 - Pressing `a` makes staging and the tracker apply their next change and then lose the acknowledgement. The effect ledger finds the change by its key, so neither is repeated, even though the tracker would happily accept a duplicate comment.
 - Pressing `o` overloads the main model for two calls, and the model actor retries with backoff.
 - Crashing a supervisor such as `tools` restarts the actors beneath it. Sessions reach tools through addresses, so they find the new ones.
 - Declining the comment sends the refusal back to the model as an error, and the coder asks once more before it gives up.
-- Crashing `task-8` while the comment waits for approval is safe, since the new session asks again, and crashing it after the approval does not ask twice, since the answer is in the journal.
-- After the review the transcript passes its limit, and the session compacts it. Crashing `task-8` after that replays the summary from the journal without asking the small model again.
+- Crashing `TICKET-42` while the comment waits for approval is safe, since the new session asks again, and crashing it after the approval does not ask twice, since the answer is in the journal.
+- After the review the transcript passes its limit, and the session compacts it. Crashing `TICKET-42` after that replays the summary from the journal without asking the small model again.
 - Pressing `i` sends the outsider's ticket to the quarantine, which keeps the bug and the file and drops the planted instruction. Started with `--no-quarantine`, the console shows the session tainted instead, and the comment with the token in it waits in red for you to decline.
 - Typing a ticket into the box at the bottom (`Tab` moves the focus there) starts another session next to the first.
 

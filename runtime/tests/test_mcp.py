@@ -39,7 +39,7 @@ def test_an_mcp_server_runs_as_an_actor_and_comes_back_after_a_crash(tmp_path):
         history = list(runtime.system.events.history)
         runtime.system.crash("/mcp/conventions", "crash in a test")
         outcome = await runtime.system.address(f"/tools/{TOOL}").ask(
-            Invoke(ToolCall("c1", TOOL, {"topic": "tests"}), "task-9"), timeout=20)
+            Invoke(ToolCall("c1", TOOL, {"topic": "tests"}), "TICKET-43"), timeout=20)
         effect = runtime.tools[TOOL].effect
         await runtime.stop()
         assert effect is EffectClass.PURE
@@ -91,7 +91,7 @@ def test_an_mcp_server_over_http(tmp_path):
                                    trusted_mcp=("conventions",))
             runtime = await Runtime(config).start()
             outcome = await runtime.system.address(f"/tools/{TOOL}").ask(
-                Invoke(ToolCall("c1", TOOL, {"topic": "deploys"}), "task-9"), timeout=20)
+                Invoke(ToolCall("c1", TOOL, {"topic": "deploys"}), "TICKET-43"), timeout=20)
             await runtime.stop()
             assert not outcome.is_error and "staging" in outcome.content
 

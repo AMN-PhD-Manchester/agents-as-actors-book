@@ -43,6 +43,7 @@ class ConsoleBridge(Actor):
 
 class RuntimeConsole(App):
     TITLE = "Agents as Actors"
+    ENABLE_COMMAND_PALETTE = False   # the keys in the footer cover what the console does
     SUB_TITLE = "reference runtime console"
     CSS = """
     #left { width: 1fr; }
@@ -54,11 +55,11 @@ class RuntimeConsole(App):
     #events { height: 1fr; border: round $secondary; }
     """
     BINDINGS = [
-        Binding("r", "run_ticket", "Run the ticket"),
-        Binding("i", "outsider", "Outsider's ticket"),
-        Binding("c", "crash", "Crash selected actor"),
+        Binding("r", "run_ticket", "Run ticket"),
+        Binding("i", "outsider", "Outsider ticket"),
+        Binding("c", "crash", "Crash actor"),
         Binding("a", "lose_ack", "Lose next ack"),
-        Binding("o", "overload", "Overload the model"),
+        Binding("o", "overload", "Overload model"),
         Binding("y", "decide(True)", "Approve"),
         Binding("n", "decide(False)", "Decline"),
         Binding("q", "quit", "Quit"),
