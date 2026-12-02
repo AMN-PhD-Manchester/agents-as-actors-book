@@ -3,7 +3,6 @@ import socket
 import subprocess
 import sys
 import time
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -12,9 +11,10 @@ pytest.importorskip("mcp")
 
 from agents_as_actors.agent import EffectClass, Invoke, ToolCall  # noqa: E402
 from agents_as_actors.agent.mcp import effect_class  # noqa: E402
-from agents_as_actors.app import SAMPLE_TICKET, Runtime, RuntimeConfig  # noqa: E402
+from agents_as_actors import Runtime, RuntimeConfig  # noqa: E402
+from agents_as_actors.examples.ticket import SAMPLE_TICKET, TicketAgent  # noqa: E402
 
-SERVER = Path(__file__).parents[1] / "examples" / "conventions_server.py"
+SERVER = ["-m", "agents_as_actors.examples.ticket.conventions_server"]
 TOOL = "mcp__conventions__search_conventions"
 
 
@@ -32,8 +32,8 @@ def test_tool_annotations_map_onto_effect_classes():
 
 def test_an_mcp_server_runs_as_an_actor_and_comes_back_after_a_crash(tmp_path):
     async def main():
-        config = RuntimeConfig(tmp_path, mcp={"conventions": [sys.executable, str(SERVER)]}, trusted_mcp=("conventions",))
-        runtime = await Runtime(config).start()
+        config = RuntimeConfig(tmp_path, mcp={"conventions": [sys.executable, *SERVER]}, trusted_mcp=("conventions",))
+        runtime = await Runtime(TicketAgent(), config).start()
         task = await runtime.submit(SAMPLE_TICKET)
         event = await runtime.wait(task, timeout=30)
         history = list(runtime.system.events.history)
@@ -53,8 +53,8 @@ def test_an_mcp_server_runs_as_an_actor_and_comes_back_after_a_crash(tmp_path):
 
 def test_an_untrusted_server_taints_the_session(tmp_path):
     async def main():
-        config = RuntimeConfig(tmp_path, mcp={"conventions": [sys.executable, str(SERVER)]}, auto_approve=True)
-        runtime = await Runtime(config).start()
+        config = RuntimeConfig(tmp_path, mcp={"conventions": [sys.executable, *SERVER]}, auto_approve=True)
+        runtime = await Runtime(TicketAgent(), config).start()
         held = []
 
         def approve(event):
@@ -77,7 +77,7 @@ def test_an_mcp_server_over_http(tmp_path):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    server = subprocess.Popen([sys.executable, str(SERVER), "--http", str(port)],
+    server = subprocess.Popen([sys.executable, *SERVER, "--http", str(port)],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
@@ -89,7 +89,7 @@ def test_an_mcp_server_over_http(tmp_path):
         async def main():
             config = RuntimeConfig(tmp_path, mcp={"conventions": f"http://127.0.0.1:{port}/mcp"},
                                    trusted_mcp=("conventions",))
-            runtime = await Runtime(config).start()
+            runtime = await Runtime(TicketAgent(), config).start()
             outcome = await runtime.system.address(f"/tools/{TOOL}").ask(
                 Invoke(ToolCall("c1", TOOL, {"topic": "deploys"}), "TICKET-43"), timeout=20)
             await runtime.stop()

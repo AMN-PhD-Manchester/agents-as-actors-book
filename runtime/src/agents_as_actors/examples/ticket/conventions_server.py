@@ -1,7 +1,7 @@
 """A small MCP server with a team's coding conventions, for trying MCP tools with the ticket agent.
 
-    agents-as-actors run --mcp conventions="python examples/conventions_server.py"
-    python examples/conventions_server.py --http 8765 &
+    agents-as-actors run --mcp conventions="python -m agents_as_actors.examples.ticket.conventions_server"
+    python -m agents_as_actors.examples.ticket.conventions_server --http 8765 &
     agents-as-actors run --mcp conventions=http://127.0.0.1:8765/mcp
 
 Its one tool is marked read-only, so the runtime treats it as pure, and the scripted coder looks up

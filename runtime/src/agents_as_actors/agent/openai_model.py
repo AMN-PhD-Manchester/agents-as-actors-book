@@ -55,6 +55,9 @@ class OpenAICompatibleModel:
             if error.status_code in (408, 409) or error.status_code >= 500:
                 raise RetryableModelError(f"server error {error.status_code}, {error.message}") from error
             raise ModelError(f"request rejected with {error.status_code}, {error.message}") from error
+        except openai.OpenAIError as error:
+            # Missing credentials and other setup problems will not pass on a retry, so the task fails once.
+            raise ModelError(f"{type(error).__name__}, {error}") from error
 
 
 def tool_definition(spec: ToolSpec) -> dict:

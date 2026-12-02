@@ -171,3 +171,31 @@ def test_a_caller_that_gives_up_cancels_its_model_call():
         assert cancelled == ["t"]
 
     asyncio.run(main())
+
+
+def test_a_setup_error_from_the_sdk_fails_the_request_once():
+    anthropic = pytest.importorskip("anthropic")
+    from types import SimpleNamespace as NS
+
+    from agents_as_actors.agent import ModelError, RetryableModelError
+    from agents_as_actors.agent.anthropic_model import AnthropicModel
+
+    class Messages:
+        async def create(self, **params):
+            raise anthropic.AnthropicError("no credentials were found")
+
+    class Client:
+        def __init__(self):
+            self.messages = Messages()
+            self.beta = NS(messages=self.messages)
+
+        def with_options(self, **options):
+            return self
+
+    async def main():
+        model = AnthropicModel("claude-opus-5-5", client=Client())
+        with pytest.raises(ModelError, match="no credentials") as caught:
+            await model.complete(ModelRequest("coder", "You fix tickets.", TRANSCRIPT[:1], stream=False), 30)
+        assert not isinstance(caught.value, RetryableModelError)  # the session fails the task, without a crash loop
+
+    asyncio.run(main())

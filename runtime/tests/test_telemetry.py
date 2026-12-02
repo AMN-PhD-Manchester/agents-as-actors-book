@@ -8,7 +8,8 @@ from opentelemetry.sdk.trace import TracerProvider  # noqa: E402
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor  # noqa: E402
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter  # noqa: E402
 
-from agents_as_actors.app import SAMPLE_TICKET, Runtime, RuntimeConfig  # noqa: E402
+from agents_as_actors import Runtime, RuntimeConfig  # noqa: E402
+from agents_as_actors.examples.ticket import SAMPLE_TICKET, TicketAgent  # noqa: E402
 
 
 def test_a_task_exports_one_trace_with_agent_model_and_tool_spans(tmp_path):
@@ -17,7 +18,7 @@ def test_a_task_exports_one_trace_with_agent_model_and_tool_spans(tmp_path):
     provider.add_span_processor(SimpleSpanProcessor(exported))
 
     async def main():
-        runtime = await Runtime(RuntimeConfig(tmp_path, tracer_provider=provider)).start()
+        runtime = await Runtime(TicketAgent(), RuntimeConfig(tmp_path, tracer_provider=provider)).start()
 
         def crash_after_deploy(event):
             if event.kind == "message" and event.data.get("tool") == "deploy_to_staging" and \

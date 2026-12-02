@@ -38,6 +38,7 @@ class Tool:
     run: Callable[[dict, str], Awaitable[str]]
     lookup: Callable[[str], Awaitable[str | None]] | None = None
     key_scope: str = "call"
+    key_by: tuple[str, ...] = ()
     timeout: float = 30.0
     strict: bool = True
     trusted: bool = True
@@ -67,7 +68,8 @@ class ToolActor(Actor):
     Calls to compensable and irreversible tools go through the effect ledger under an idempotency
     key. With ``key_scope="call"`` the key comes from the task and the call id, and with
     ``key_scope="task"`` it comes from the task without the call id, which allows one such effect per task even
-    when the model asks for it again under a new call id.
+    when the model asks for it again under a new call id. ``key_by`` adds the named arguments to a task's key,
+    which allows one effect per task and per value, such as one refund per order.
     """
 
     def __init__(self, tool: Tool, ledger):
@@ -80,7 +82,10 @@ class ToolActor(Actor):
             return None
         self.calls += 1
         tool, call = self.tool, message.call
-        key = f"{message.task}/{tool.name}" if tool.key_scope == "task" else f"{message.task}/{call.id}"
+        if tool.key_scope == "task":
+            key = "/".join([message.task, tool.name, *(str(call.input.get(name, "")) for name in tool.key_by)])
+        else:
+            key = f"{message.task}/{call.id}"
         timeout = min(tool.timeout, self.ctx.remaining(tool.timeout))
         taint = "" if tool.trusted else tool.name
         try:

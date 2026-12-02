@@ -1,7 +1,8 @@
 import asyncio
 
 from agents_as_actors.agent import EffectClass, EffectLedger, Journal, OutcomeUnknown, Tool, ToolError
-from agents_as_actors.app import SAMPLE_TICKET, Runtime, RuntimeConfig
+from agents_as_actors import Runtime, RuntimeConfig
+from agents_as_actors.examples.ticket import SAMPLE_TICKET, TicketAgent
 
 
 def is_deploy_result(event):
@@ -11,7 +12,7 @@ def is_deploy_result(event):
 
 def test_the_ticket_agent_fixes_reviews_deploys_and_reports(tmp_path):
     async def main():
-        runtime = await Runtime(RuntimeConfig(tmp_path)).start()
+        runtime = await Runtime(TicketAgent(), RuntimeConfig(tmp_path)).start()
         task = await runtime.submit(SAMPLE_TICKET)
         assert task == "TICKET-42"
         event = await runtime.wait(task, timeout=30)
@@ -19,8 +20,8 @@ def test_the_ticket_agent_fixes_reviews_deploys_and_reports(tmp_path):
         await runtime.stop()
         assert event.data["status"] == "done"
         assert "if user is None" in (tmp_path / "workspace" / "auth.py").read_text()
-        assert runtime.staging.deploy_count == 1
-        assert len(runtime.tracker.comments(task)) == 1
+        assert runtime.app.staging.deploy_count == 1
+        assert len(runtime.app.tracker.comments(task)) == 1
         assert any(e.kind == "title" for e in history)
         assert any(e.kind == "task_finished" and "/subagents/reviewer" in e.path for e in history)
         assert [e.kind for e in history].count("compacted") == 1
@@ -31,23 +32,23 @@ def test_the_ticket_agent_fixes_reviews_deploys_and_reports(tmp_path):
 
 def test_lost_acknowledgements_do_not_repeat_effects(tmp_path):
     async def main():
-        runtime = await Runtime(RuntimeConfig(tmp_path)).start()
-        runtime.staging.lose_next_ack = runtime.tracker.lose_next_ack = True
+        runtime = await Runtime(TicketAgent(), RuntimeConfig(tmp_path)).start()
+        runtime.app.staging.lose_next_ack = runtime.app.tracker.lose_next_ack = True
         task = await runtime.submit(SAMPLE_TICKET)
         event = await runtime.wait(task, timeout=30)
         unknown = [e for e in runtime.system.events.history if e.kind == "effect_unknown"]
         await runtime.stop()
         assert event.data["status"] == "done"
         assert len(unknown) == 2
-        assert runtime.staging.deploy_count == 1
-        assert len(runtime.tracker.comments(task)) == 1  # the tracker would accept a duplicate
+        assert runtime.app.staging.deploy_count == 1
+        assert len(runtime.app.tracker.comments(task)) == 1  # the tracker would accept a duplicate
 
     asyncio.run(main())
 
 
 def test_a_crashed_session_resumes_from_its_journal(tmp_path):
     async def main():
-        runtime = await Runtime(RuntimeConfig(tmp_path)).start()
+        runtime = await Runtime(TicketAgent(), RuntimeConfig(tmp_path)).start()
 
         def crash_after_deploy(event):
             if is_deploy_result(event):
@@ -61,27 +62,27 @@ def test_a_crashed_session_resumes_from_its_journal(tmp_path):
         assert event.data["status"] == "done"
         assert any(e.kind == "resumed" and e.path == "/sessions/TICKET-42" for e in history)
         assert [e.kind for e in history].count("compacted") == 1  # the replay reuses the journalled summary
-        assert runtime.staging.deploy_count == 1
-        assert len(runtime.tracker.comments(task)) == 1
+        assert runtime.app.staging.deploy_count == 1
+        assert len(runtime.app.tracker.comments(task)) == 1
 
     asyncio.run(main())
 
 
 def test_a_new_process_resumes_unfinished_tasks(tmp_path):
     async def main():
-        first = await Runtime(RuntimeConfig(tmp_path)).start()
+        first = await Runtime(TicketAgent(), RuntimeConfig(tmp_path)).start()
         task = await first.submit(SAMPLE_TICKET)
         await first.system.events.wait_for(is_deploy_result, timeout=30)
         await first.stop()  # the process dies before the agent reports back
-        assert first.tracker.comments(task) == []
+        assert first.app.tracker.comments(task) == []
 
-        second = await Runtime(RuntimeConfig(tmp_path)).start()
+        second = await Runtime(TicketAgent(), RuntimeConfig(tmp_path)).start()
         assert await second.resume() == [task]
         event = await second.wait(task, timeout=30)
         await second.stop()
         assert event.data["status"] == "done"
-        assert second.staging.deploy_count == 1
-        assert len(second.tracker.comments(task)) == 1
+        assert second.app.staging.deploy_count == 1
+        assert len(second.app.tracker.comments(task)) == 1
 
     asyncio.run(main())
 
@@ -109,7 +110,7 @@ def test_an_uncertain_effect_without_a_lookup_is_not_retried(tmp_path):
 
 def test_an_irreversible_call_waits_for_a_person(tmp_path):
     async def main():
-        runtime = await Runtime(RuntimeConfig(tmp_path, approve="irreversible")).start()
+        runtime = await Runtime(TicketAgent(), RuntimeConfig(tmp_path, approve="irreversible")).start()
         answers = iter([False, True])
 
         def answer(event):
@@ -128,14 +129,14 @@ def test_an_irreversible_call_waits_for_a_person(tmp_path):
         assert decisions == [False, True]  # the coder tried again after the first answer
         assert any(e.kind == "message" and e.data.get("role") == "tool_error" and "declined" in e.detail
                    for e in history)
-        assert len(runtime.tracker.comments(task)) == 1
+        assert len(runtime.app.tracker.comments(task)) == 1
 
     asyncio.run(main())
 
 
 def test_an_approval_is_not_asked_again_after_a_crash(tmp_path):
     async def main():
-        runtime = await Runtime(RuntimeConfig(tmp_path, approve="irreversible")).start()
+        runtime = await Runtime(TicketAgent(), RuntimeConfig(tmp_path, approve="irreversible")).start()
         crashed = []
 
         def react(event):
@@ -154,6 +155,6 @@ def test_an_approval_is_not_asked_again_after_a_crash(tmp_path):
         assert event.data["status"] == "done"
         assert crashed and any(e.kind == "resumed" for e in history)
         assert [e.kind for e in history].count("approval_requested") == 1
-        assert len(runtime.tracker.comments(task)) == 1
+        assert len(runtime.app.tracker.comments(task)) == 1
 
     asyncio.run(main())

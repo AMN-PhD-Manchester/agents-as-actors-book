@@ -63,6 +63,9 @@ class AnthropicModel:
             if error.status_code in (408, 409) or error.status_code >= 500:
                 raise RetryableModelError(f"server error {error.status_code}, {error.message}") from error
             raise ModelError(f"request rejected with {error.status_code}, {error.message}") from error
+        except anthropic.AnthropicError as error:
+            # Missing credentials and other setup problems will not pass on a retry, so the task fails once.
+            raise ModelError(f"{type(error).__name__}, {error}") from error
         return from_response(response, self.name)
 
 

@@ -145,7 +145,7 @@
     };
   }
 
-  // ----- the scripted models, after app/policies.py -----
+  // ----- the scripted models, after examples/ticket/policies.py -----
 
   function modelReply(text, toolCalls = []) {
     return { text, tool_calls: toolCalls, provider: '' };
@@ -1025,7 +1025,7 @@
       };
     }
 
-    // ----- the tree, after app/runtime.py -----
+    // ----- the tree, after runtime.py and examples/ticket/app.py -----
 
     const root = makeCell(null, '', () => ({ supervision: { max: 3, within: 10000 } }));
     root.actor = root.factory();

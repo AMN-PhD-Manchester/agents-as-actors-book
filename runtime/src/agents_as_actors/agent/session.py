@@ -3,14 +3,14 @@
 Each step asks the model, asks a person to approve the tool calls that need it, runs the tool calls
 the model asked for, or compacts the context, and all of these run as piped work, which leaves the
 mailbox free for steering and cancellation while a call is in flight. Each decision is written to
-the journal before the session acts on it, so a restarted session replays its journal and carries on
-from the last recorded step, with the same approvals and the same compacted context, and the effect
+the journal before the session acts on it, so a restarted session replays its journal and continues
+from the last recorded step, with the approvals and the compacted context it had, and the effect
 ledger stops side effects from happening twice.
 
-A session is tainted once untrusted text enters its context, from a ticket written outside the team,
-an untrusted tool or a tainted sub-agent, and from then on each call with side effects waits for a
-person. A ticket from outside the team goes to the quarantine first when there is one, and the
-session starts from the checked fields that come back, which keeps it untainted.
+A session is tainted once untrusted text enters its context, from a task written outside the team,
+an untrusted tool or a tainted sub-agent, and from then on its calls with side effects wait for a
+person. A task from outside the team goes to the quarantine first when there is one, and the session
+starts from the checked fields that come back, which keeps it untainted.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from typing import Any, Callable
 from ..kernel import (Actor, ActorCrashed, DynamicSupervisor, PipeResult, SpawnRefused, StartChild, StopChildren,
                       Strategy)
 from .approvals import ApprovalRequest
-from .quarantine import Read, task_text
+from .quarantine import Read
 from .journal import Journal
 from .model import (Complete, ModelError, ModelReply, ModelRequest, RetryableModelError, ToolCall, ToolSpec,
                     describe_call, estimate_tokens)
@@ -42,7 +42,7 @@ SUMMARY_HEADER = "The earlier work on this task was compacted into this summary,
 class RunTask:
     text: str
     trusted: bool = True
-    source: str = "the ticket"
+    source: str = "the task, written outside the team"
 
 
 @dataclass(frozen=True)
@@ -107,7 +107,8 @@ class AgentSession(Actor):
         self.transcript: list[dict] = []
         self.task_text = ""
         self.tainted = ""
-        self.ticket = ""
+        self.unread = ""
+        self.source = ""
         self.decisions: dict[str, dict] = {}
         self.compactions = 0
         self.compact_after = 0
@@ -127,7 +128,7 @@ class AgentSession(Actor):
                              task=self.task_id, step=self.step)
             self.ctx.self_ref.tell(Step())
         elif self.status == "reading":
-            self._read_ticket()
+            self._quarantine()
 
     async def receive(self, message: Any) -> Any:
         if isinstance(message, RunTask):
@@ -152,9 +153,9 @@ class AgentSession(Actor):
         self._apply(kind, payload)
 
     def _apply(self, kind: str, payload: dict) -> None:
-        if kind == "ticket":
+        if kind == "unread":
             self.status = "reading"
-            self.ticket = payload["text"]
+            self.unread, self.source = payload["text"], payload["source"]
         elif kind == "task":
             self.status = "running"
             self.task_text = payload["text"]
@@ -200,8 +201,8 @@ class AgentSession(Actor):
         if waiter is not None:
             self.waiters.append(waiter)
         if self.status == "new" and not message.trusted and self.spec.quarantine is not None:
-            self._record("ticket", {"text": message.text})
-            self._read_ticket()
+            self._record("unread", {"text": message.text, "source": message.source})
+            self._quarantine()
         elif self.status == "new":
             self._start(message.text, "" if message.trusted else message.source)
         self.ctx.self_ref.tell(Step())
@@ -217,11 +218,11 @@ class AgentSession(Actor):
         else:
             self._request_title(text)
 
-    def _read_ticket(self) -> None:
+    def _quarantine(self) -> None:
         self.in_flight = "quarantine"
-        self.ctx.publish("message", "a ticket from outside the team, sent to the quarantine unread",
+        self.ctx.publish("message", f"{self.source}, sent to the quarantine unread",
                          task=self.task_id, agent=self.spec.name, role="user")
-        self.ctx.pipe(self.spec.quarantine.ask(Read(self.ticket, self.task_id), timeout=self.spec.step_timeout),
+        self.ctx.pipe(self.spec.quarantine.ask(Read(self.unread, self.task_id), timeout=self.spec.step_timeout),
                       ("quarantine", self.step))
 
     def _announce_taint(self) -> None:
@@ -333,9 +334,9 @@ class AgentSession(Actor):
 
     def _on_quarantined(self, fields: dict) -> None:
         if fields["ok"]:
-            self._start(task_text(fields, self.task_id), "", title=fields["title"])
+            self._start(fields["task"], "", title=fields["title"])
         else:
-            self._start(self.ticket, f"the ticket, which the quarantine refused because {fields['reason']}")
+            self._start(self.unread, f"{self.source}, which the quarantine refused because {fields['reason']}")
         self.ctx.self_ref.tell(Step())
 
     def _on_outcomes(self, outcomes: list[ToolOutcome]) -> None:
@@ -395,9 +396,9 @@ class AgentSession(Actor):
     def _request_title(self, text: str) -> None:
         if self.spec.title_model is None:
             return
-        request = ModelRequest(agent="titler", system="You write short titles for support tickets.",
+        request = ModelRequest(agent="titler", system="You write short titles for the tasks people give an agent.",
                                transcript=[{"role": "user", "text": f"Write a title of at most eight words for "
-                                                                    f"this ticket.\n\n{text}"}],
+                                                                    f"this task.\n\n{text}"}],
                                max_tokens=200, task=self.task_id, stream=False)
         self.ctx.publish("model_call", "title", task=self.task_id, agent="titler", step="title")
         self.ctx.pipe(self.spec.title_model.ask(Complete(request), timeout=30), ("title",))
@@ -468,7 +469,7 @@ class AgentSession(Actor):
                     outcome = await child.ask(task, timeout=self.spec.step_timeout)
                     break
                 except ActorCrashed:
-                    # The sub-agent restarted and carries on from its journal, so wait for the new incarnation.
+                    # The sub-agent restarted and continues from its journal, so wait for the new incarnation.
                     if not child.alive or attempt == 2:
                         raise
         finally:

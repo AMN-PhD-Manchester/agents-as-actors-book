@@ -88,3 +88,29 @@ def test_a_crash_mid_message_fails_the_caller_at_once():
         await system.shutdown()
 
     asyncio.run(main())
+
+
+def test_an_actor_does_not_inherit_the_deadline_of_the_request_that_started_it():
+    class Slow(Actor):
+        async def receive(self, message):
+            await asyncio.sleep(0.3)
+            return "late but fine"
+
+    class Asker(Actor):
+        async def started(self):
+            # The work begins in started(), as a session that resumes mid-task does.
+            self.answer = self.ctx.pipe(self.ctx.system.address("/slow").ask("go", timeout=5), "slow")
+
+        async def receive(self, message):
+            return await self.answer
+
+    async def main():
+        system = await ActorSystem().start()
+        system.spawn(Slow, "slow")
+        supervisor = system.spawn(lambda: Supervisor([], Strategy()), "workers")
+        # The start request has a deadline of 0.1s, and the asker's ask allows 5s, which is the one that counts.
+        asker = await supervisor.ask(StartChild(Asker, "asker"), timeout=0.1)
+        assert await asker.ask("result", timeout=2) == "late but fine"
+        await system.shutdown()
+
+    asyncio.run(main())

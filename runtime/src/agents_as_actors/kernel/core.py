@@ -21,7 +21,7 @@ from typing import Any, Awaitable, Callable
 from .strategy import Directive, Strategy
 
 # The deadline and trace id of the message being handled. Asks made while handling a message
-# inherit its deadline, and each message sent while handling it carries its trace id.
+# inherit its deadline, and messages sent while handling it take on its trace id.
 current_deadline: contextvars.ContextVar[float | None] = contextvars.ContextVar("deadline", default=None)
 current_trace: contextvars.ContextVar[str | None] = contextvars.ContextVar("trace", default=None)
 
@@ -324,6 +324,9 @@ class Cell:
         self.task = self.system._task(self._run(restarted), self.path)
 
     async def _run(self, restarted: bool) -> None:
+        # The task was created while some actor handled a message, such as a supervisor answering StartChild,
+        # and it copied that message's deadline. An incarnation outlives that request, so it starts without one.
+        current_deadline.set(None)
         try:
             self.incarnation += 1
             self.actor = self.factory()

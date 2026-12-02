@@ -39,5 +39,7 @@ jobs:
       - name: Run the tests
         run: python -m pytest -q
 
-      - name: Run a fault campaign on virtual time
-        run: agents-as-actors simulate --seeds 200 --faults 5
+      - name: Run fault campaigns on virtual time
+        run: |
+          agents-as-actors simulate --seeds 200 --faults 5
+          agents-as-actors simulate --example support --seeds 200 --faults 5

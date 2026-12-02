@@ -83,7 +83,7 @@ class TelemetryExporter:
                                       attributes=attributes)
 
     def _agent_span(self, event: Event, resumed: bool = False) -> Span:
-        task, agent = event.data["task"], event.data.get("agent", "coder")
+        task, agent = event.data["task"], event.data.get("agent", "agent")
         parent = None
         if "." in task:
             parent_task, call_id = task.rsplit(".", 1)

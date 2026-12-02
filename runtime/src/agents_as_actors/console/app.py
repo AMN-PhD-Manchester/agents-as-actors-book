@@ -1,13 +1,14 @@
 """A terminal console for watching the runtime work and breaking it on purpose.
 
 The left side shows the conversation, with the reply being streamed underneath it, asks for
-approval when a tool call needs it, and takes new tickets. The right side shows the live actor tree,
+approval when a tool call needs it, and takes new tasks. The right side shows the live actor tree,
 each actor's mailbox and restarts, and the runtime's events. The console receives those events
 through a dedicated actor, which subscribes to the event bus like any other actor.
 """
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 
 from rich.text import Text
 from textual.app import App, ComposeResult
@@ -16,8 +17,9 @@ from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.widgets import DataTable, Footer, Header, Input, RichLog, Static, Tree
 
-from ..app import OUTSIDER_TICKET, SAMPLE_TICKET, Runtime, RuntimeConfig
 from ..kernel import Actor, Event
+from ..runtime import App as Application
+from ..runtime import Runtime, RuntimeConfig
 
 ROLE_STYLES = {"user": ("you", "bold cyan"), "assistant": ("agent", "bold green"), "tool_call": ("  call", "yellow"),
                "tool_result": ("  result", "dim"), "tool_error": ("  error", "bold red")}
@@ -55,8 +57,8 @@ class RuntimeConsole(App):
     #events { height: 1fr; border: round $secondary; }
     """
     BINDINGS = [
-        Binding("r", "run_ticket", "Run ticket"),
-        Binding("i", "outsider", "Outsider ticket"),
+        Binding("r", "run_sample", "Run task"),
+        Binding("i", "outsider", "Outsider task"),
         Binding("c", "crash", "Crash actor"),
         Binding("a", "lose_ack", "Lose next ack"),
         Binding("o", "overload", "Overload model"),
@@ -65,9 +67,15 @@ class RuntimeConsole(App):
         Binding("q", "quit", "Quit"),
     ]
 
-    def __init__(self, config: RuntimeConfig, resume: bool = False):
+    def __init__(self, application: Application, config: RuntimeConfig, resume: bool = False):
         super().__init__()
+        self.application = application
         self.config = config
+        # The footer names what the application works on, such as Run ticket or Run email.
+        noun = application.noun
+        for key, label in (("r", f"Run {noun}"), ("i", f"Outsider {noun}")):
+            self._bindings.key_to_bindings[key] = [replace(binding, description=label)
+                                                   for binding in self._bindings.key_to_bindings[key]]
         self.resume = resume
         self.nodes: dict = {}
         self.waiting: list[tuple[str, str]] = []
@@ -80,7 +88,8 @@ class RuntimeConsole(App):
             with Vertical(id="left"):
                 yield RichLog(id="conversation", wrap=True, min_width=20)
                 yield Static("", id="live")
-                yield Input(placeholder="Type a ticket and press Enter (Tab moves focus here)", id="prompt")
+                yield Input(placeholder=f"Type a {self.application.noun} and press Enter (Tab moves focus here)",
+                            id="prompt")
             with Vertical(id="right"):
                 yield Tree("/", id="actors")
                 yield DataTable(id="mailboxes", cursor_type="none", zebra_stripes=True)
@@ -98,12 +107,12 @@ class RuntimeConsole(App):
         tree.root.expand()
         self.nodes["/"] = tree.root
         tree.focus()
-        self.runtime = await Runtime(self.config).start()
+        self.runtime = await Runtime(self.application, self.config).start()
         bridge = self.runtime.system.spawn(lambda: ConsoleBridge(self), "console", mailbox_size=2000)
         self.runtime.system.events.subscribe(bridge)
         self.set_interval(0.25, self.refresh_actors)
         self._note(f"Models: {self.runtime.main_model.name} and {self.runtime.small_model.name}. "
-                   "Press r to run the ticket, select an actor and press c to crash it, "
+                   f"Press r to run the sample {self.application.noun}, select an actor and press c to crash it, "
                    "and press y or n when a tool call waits for approval.")
         if self.resume:
             tasks = await self.runtime.resume()
@@ -116,8 +125,8 @@ class RuntimeConsole(App):
     def on_runtime_event(self, message: RuntimeEvent) -> None:
         event = message.event
         conversation = self.query_one("#conversation", RichLog)
-        agent = event.data.get("agent", "")
-        who = event.data.get("task", "") + ("" if agent in ("coder", "") else f" {agent}")
+        agent, task = event.data.get("agent", ""), event.data.get("task", "")
+        who = task + (f" {agent}" if "." in task and agent else "")  # sub-agents are named, the top agent is not
         if event.kind == "model_text":
             self._stream(who, event.detail)
         elif event.kind in ("model_retry", "task_finished", "failed") or (
@@ -206,14 +215,22 @@ class RuntimeConsole(App):
     def _note(self, text: str) -> None:
         self.query_one("#conversation", RichLog).write(Text(text, style="italic dim"))
 
-    async def action_run_ticket(self) -> None:
-        task = await self.runtime.submit(SAMPLE_TICKET)
+    async def action_run_sample(self) -> None:
+        if not self.application.sample:
+            self._note(f"This agent has no sample {self.application.noun}, so type one below.")
+            return
+        task = await self.runtime.submit(self.application.sample)
         self._note(f"Submitted {task}.")
 
     async def action_outsider(self) -> None:
-        task = await self.runtime.submit(OUTSIDER_TICKET, trusted=False)
-        where = "to the quarantine" if self.config.quarantine else "straight to the agent, which is tainted by it"
-        self._note(f"Submitted {task}, a ticket from outside the team with an instruction planted in it, {where}.")
+        noun = self.application.noun
+        if not self.application.outsider:
+            self._note(f"This agent has no {noun} from outside the team to try.")
+            return
+        task = await self.runtime.submit(self.application.outsider, trusted=False)
+        quarantined = self.config.quarantine and self.runtime.has_quarantine
+        where = "to the quarantine" if quarantined else "straight to the agent, which is tainted by it"
+        self._note(f"Submitted {task}, a {noun} from outside the team with an instruction planted in it, {where}.")
 
     async def on_input_submitted(self, event: Input.Submitted) -> None:
         text = event.value.strip()
@@ -232,9 +249,9 @@ class RuntimeConsole(App):
         self._note(f"Crashed {path}." if crashed else f"{path} could not be crashed right now.")
 
     def action_lose_ack(self) -> None:
-        self.runtime.staging.lose_next_ack = True
-        self.runtime.tracker.lose_next_ack = True
-        self._note("Staging and the tracker will lose their next acknowledgement.")
+        services = self.runtime.app.lose_next_ack()
+        self._note(f"{services} will lose their next acknowledgement." if services else
+                   "This agent's tools have no services that can lose an acknowledgement.")
 
     def action_overload(self) -> None:
         model = self.runtime.main_model

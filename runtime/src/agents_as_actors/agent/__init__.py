@@ -8,13 +8,13 @@ from .effects import EffectLedger
 from .journal import Journal
 from .model import (Complete, ModelActor, ModelError, ModelReply, ModelRequest, RetryableModelError, ScriptedModel,
                     ToolCall, ToolSpec, describe_call)
+from .quarantine import Quarantine, Reader
 from .session import AgentSession, AgentSpec, Cancel, RunTask, Steer, SubAgent
 from .tools import EffectClass, Invoke, OutcomeUnknown, Tool, ToolActor, ToolError, ToolOutcome
 
 __all__ = [
     "AgentSession", "AgentSpec", "ApprovalRequest", "Approvals", "Cancel", "Complete", "Decide", "EffectClass",
-    "EffectLedger", "Invoke", "Journal",
-    "ModelActor", "ModelError", "ModelReply", "ModelRequest", "OutcomeUnknown", "RetryableModelError",
-    "RunTask", "ScriptedModel", "Steer", "SubAgent", "Tool", "ToolActor", "ToolCall", "ToolError",
-    "ToolOutcome", "ToolSpec", "describe_call",
+    "EffectLedger", "Invoke", "Journal", "ModelActor", "ModelError", "ModelReply", "ModelRequest", "OutcomeUnknown",
+    "Quarantine", "Reader", "RetryableModelError", "RunTask", "ScriptedModel", "Steer", "SubAgent", "Tool",
+    "ToolActor", "ToolCall", "ToolError", "ToolOutcome", "ToolSpec", "describe_call",
 ]
