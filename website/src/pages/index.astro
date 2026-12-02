@@ -36,10 +36,10 @@ const parts = [
   <header class="site-header">
     <div class="header-inner">
       <a class="wordmark" href="#top" aria-label="Agents as Actors home">
-        <img class="wordmark-mark" src="/logo.svg" alt="" width="44" height="44" /><span>Agents as Actors</span>
+        <img class="wordmark-mark" src="/logo.svg" alt="" width="44" height="44" /><span class="wordmark-text"><span>Agents as Actors</span><span class="wordmark-tagline">This book is a work in progress</span></span>
       </a>
       <nav aria-label="Main navigation">
-        <a href="#book">About</a>
+        <a href="#top">About</a>
         <a href="#runtime">Demo</a>
         <a href="#chapters">Contents</a>
         <a class="nav-authors" href="#authors">Authors</a>
@@ -57,7 +57,6 @@ const parts = [
         <div class="hero-title">
           <h1>Agents<br />as Actors</h1>
           <p class="hero-authors"><a href="https://nenuadrian.com/">Adrian Mircea Nenu</a> <em>and</em> <a href="https://mingfeisun.github.io/">Mingfei Sun</a></p>
-          <p class="hero-status">This book is a work in progress.</p>
         </div>
         <div class="hero-copy">
           <p class="subtitle">Building reliable AI agent runtimes with supervision, durable state, and message passing.</p>
@@ -114,22 +113,17 @@ const parts = [
     </section>
 
 
-    <section class="notebooks-section page-width" id="notebooks">
-      <div class="notebooks-copy">
-        <h2>Notebooks</h2>
-        <p>Each chapter has an early draft of a small Python lab. The examples follow a ticket-to-patch agent as its runtime gains actors, protocols, supervision, and durable state.</p>
-      </div>
-      <div class="notebooks-links">
-        <a class="primary-link" href={`${repo}/tree/main/notebooks`}>Browse notebooks on GitHub <span aria-hidden="true">↗</span></a>
-      </div>
-    </section>
-
     <section class="authors-section page-width" id="authors">
       <h2>About the authors</h2>
       <div class="authors-grid">
         <article class="author">
-          <h3><a href="https://nenuadrian.com/">Adrian Mircea Nenu</a></h3>
-          <p class="author-role">PhD researcher, Agent Lab, University of Manchester</p>
+          <header class="author-head">
+            <img class="author-photo" src="/media/authors/adrian.jpg" alt="Adrian Mircea Nenu" width="160" height="160" loading="lazy" />
+            <div>
+              <h3><a href="https://nenuadrian.com/">Adrian Mircea Nenu</a></h3>
+              <p class="author-role">PhD researcher, Agent Lab, University of Manchester</p>
+            </div>
+          </header>
           <p>
             Adrian researches reinforcement learning for long-horizon reasoning and agentic systems, after nearly a decade
             of building and running production systems at Google and Morgan Stanley. At Google Cloud he designed a
@@ -143,8 +137,13 @@ const parts = [
           </p>
         </article>
         <article class="author">
-          <h3><a href="https://mingfeisun.github.io/">Mingfei Sun</a></h3>
-          <p class="author-role">Senior Lecturer, University of Manchester, and lead of the Agent Lab</p>
+          <header class="author-head">
+            <img class="author-photo" src="/media/authors/mingfei.jpg" alt="Mingfei Sun" width="160" height="160" loading="lazy" />
+            <div>
+              <h3><a href="https://mingfeisun.github.io/">Mingfei Sun</a></h3>
+              <p class="author-role">Senior Lecturer, University of Manchester, and lead of the Agent Lab</p>
+            </div>
+          </header>
           <p>
             Mingfei develops scalable and reliable optimisation algorithms for reinforcement learning, from natural policy
             gradients to trust-region methods for large neural policies, and connects them with the demands of autonomous
