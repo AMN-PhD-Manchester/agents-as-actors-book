@@ -1804,7 +1804,7 @@
 <style is:global>
   .rt-section { padding-block: 24px 56px; }
   .rt-inner { width: var(--site-width); margin-inline: auto; }
-  .rt-head { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 22px; }   /* the title runs the full width, with the introduction under it */
+  .rt-head { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 40px; }   /* the title runs the full width, with the introduction under it */
   .rt-head h2 { margin-bottom: 0; font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.04em; }
   .rt-head-body { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 36px; align-items: center; }
   .rt-intro { color: var(--muted); font-size: 0.94rem; }
@@ -1821,10 +1821,13 @@
   .rt-video-frame { padding: 10px; border: 1px solid var(--rule); background: var(--paper); }
   .rt-video { display: block; width: 100%; height: auto; background: var(--paper-soft); }
   .rt-controls { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: space-between; gap: 12px 16px; margin-bottom: 12px; }
-  .rt-buttons, .rt-stats, .rt-speed { display: flex; flex-wrap: wrap; gap: 1px; background: var(--rule); }
+  /* Three actions over the three speeds, with Reset beside both rows, and 1px gaps over the rule colour as dividers. */
+  .rt-buttons { display: grid; grid-template-columns: repeat(3, auto) auto; }
+  .rt-buttons, .rt-stats, .rt-speed { gap: 1px; background: var(--rule); }
   .rt-buttons, .rt-stats { border: 1px solid var(--rule); }
-  .rt-speed { flex: 1 1 auto; }
-  .rt-btn, .rt-speed button { flex: 1 1 auto; min-height: 46px; padding: 0 16px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .rt-buttons [data-rt="reset"] { grid-column: 4; grid-row: 1 / span 2; }
+  .rt-speed { display: grid; grid-column: 1 / span 3; grid-row: 2; grid-template-columns: subgrid; }
+  .rt-btn, .rt-speed button { min-height: 46px; padding: 0 16px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
   .rt-btn:hover, .rt-speed button:hover { background: var(--paper-soft); color: var(--accent); }
   .rt-primary { background: var(--accent); color: #fff; }
   .rt-primary:hover { background: var(--accent-dark); color: #fff; }
@@ -1833,8 +1836,10 @@
   .rt-btn[aria-pressed="true"]::before { content: "● "; color: #b26a00; }
   .rt-speed button[aria-pressed="true"] { background: var(--ink); color: #fff; }
   .rt-btn:focus-visible, .rt-speed button:focus-visible, .rt-feed:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .rt-stats { margin: 0; }
-  .rt-stats div { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 3px; min-height: 46px; padding: 5px 16px; background: var(--paper); }
+  /* Three counters over two, each label above its number, both centred. */
+  .rt-stats { display: grid; grid-template-columns: repeat(6, auto); margin: 0; }
+  .rt-stats div { display: flex; grid-column: span 2; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 46px; padding: 5px 16px; background: var(--paper); text-align: center; }
+  .rt-stats div:nth-child(n+4) { grid-column: span 3; }
   .rt-stats dt { color: var(--muted); font-size: 0.68rem; white-space: nowrap; }
   .rt-stats dd { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .rt-stage { border: 1px solid var(--rule); background: var(--paper); }
@@ -1939,6 +1944,9 @@
     .rt-head-body { grid-template-columns: 1fr; gap: 18px; }
     .rt-bottom { grid-template-columns: 1fr; }
     .rt-foot { grid-template-columns: 1fr; }
+    .rt-buttons, .rt-stats { width: 100%; }
+    .rt-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+    .rt-btn, .rt-speed button { padding: 6px 8px; white-space: normal; line-height: 1.25; hyphens: auto; overflow-wrap: anywhere; }
     .rt-feed { height: 16rem; }
     .rt-feed li { white-space: normal; }
     .rt-kind { min-width: 0; }

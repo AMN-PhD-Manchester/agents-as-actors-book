@@ -46,13 +46,13 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .site-header nav { display: flex; align-items: center; gap: 28px; }
 .site-header nav a { color: var(--muted); font-size: 0.83rem; text-decoration: none; transition: color 130ms ease; }
 .site-header nav a:hover { color: var(--accent); }
-.nav-github { display: grid; width: 34px; height: 34px; place-items: center; border-left: 1px solid var(--rule); padding-left: 16px; }
+.nav-github { display: grid; width: 34px; height: 34px; place-items: center; }
 .nav-github svg { width: 19px; height: 19px; fill: currentColor; }
 
 .hero { width: var(--site-width); margin: 48px auto 60px; }
 .section-label, .part-number { margin: 0 0 12px; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
 .hero-grid { display: grid; grid-template-columns: minmax(180px, 290px) minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: center; }
-.hero-cover { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.hero-cover { display: block; width: 100%; height: auto; margin-inline: auto; border: 1px solid var(--rule); }
 h1, h2, h3, p { margin-top: 0; }
 h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
 h1 { margin-bottom: 12px; font-size: clamp(2.8rem, 5vw, 4.1rem); line-height: 1; letter-spacing: -0.05em; }
@@ -62,7 +62,7 @@ h1 { margin-bottom: 12px; font-size: clamp(2.8rem, 5vw, 4.1rem); line-height: 1;
 .hero-copy p a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .subtitle { margin-bottom: 17px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.3rem, 2.4vw, 1.75rem); line-height: 1.28; letter-spacing: -0.025em; }
 .hero-copy > p:not(.subtitle):not(.hero-authors) { color: var(--muted); font-size: 0.94rem; }
-.hero-links { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; }
+.hero-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 18px; margin-top: 8px; }
 .primary-link { display: inline-flex; min-height: 40px; align-items: center; gap: 10px; padding: 0 14px; background: var(--accent); color: #fff; font-size: 0.82rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .primary-link:hover { background: var(--accent-dark); }
 .underlined-link { color: var(--accent); font-size: 0.82rem; font-weight: 600; text-decoration-thickness: 1px; }
@@ -128,7 +128,7 @@ h1 { margin-bottom: 12px; font-size: clamp(2.8rem, 5vw, 4.1rem); line-height: 1;
   .site-header nav { gap: 8px; }
   .site-header nav a { font-size: 0.7rem; }
   .site-header nav > a:nth-child(-n+2), .site-header nav .nav-authors { display: none; }
-  .nav-github { width: 24px; height: 28px; padding-left: 8px; }
+  .nav-github { width: 24px; height: 28px; }
   .nav-github svg { width: 17px; height: 17px; }
   .hero { margin-block: 22px 36px; }
   h1 { font-size: clamp(2.5rem, 11vw, 3.2rem); }
