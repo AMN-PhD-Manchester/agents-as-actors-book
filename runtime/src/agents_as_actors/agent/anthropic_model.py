@@ -1,6 +1,6 @@
 """Claude models behind the provider interface, through the official Anthropic SDK.
 
-The runtime owns retries and deadlines, so the SDK's own retries are switched off. Assistant turns
+The runtime owns retries and deadlines, so the SDK's retries are switched off. Assistant turns
 that this provider produced are sent back exactly as they came, which keeps thinking blocks valid,
 and turns from other providers are rebuilt as plain text and tool-use blocks. Given ``on_text``, the
 request streams and hands over each piece of text as it arrives.

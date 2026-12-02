@@ -3,7 +3,7 @@
 The left side shows the conversation, with the reply being streamed underneath it, asks for
 approval when a tool call needs it, and takes new tickets. The right side shows the live actor tree,
 each actor's mailbox and restarts, and the runtime's events. The console receives those events
-through an actor of its own, which subscribes to the event bus like any other actor.
+through a dedicated actor, which subscribes to the event bus like any other actor.
 """
 from __future__ import annotations
 

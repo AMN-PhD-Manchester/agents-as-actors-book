@@ -6,7 +6,7 @@ The actor tree looks like this, with each supervisor restarting what fails benea
     /approvals   the actor that stands in for the people who approve risky tool calls
     /mcp         a supervisor with one actor per MCP server, when there are any
     /tools       a supervisor with one actor per tool, including each MCP server's tools, and the quarantine
-    /sessions    a supervisor with one agent session per ticket, each with its own sub-agent supervisor
+    /sessions    a supervisor with one agent session per ticket, each with a sub-agent supervisor
 """
 from __future__ import annotations
 

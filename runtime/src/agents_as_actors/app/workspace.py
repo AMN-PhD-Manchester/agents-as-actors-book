@@ -1,7 +1,7 @@
 """The repository the ticket agent works on, and the tools that read, edit and test it.
 
 The tests run in a sandboxed process, since they run code the agent wrote. The simulator runs them
-in the runtime's own process instead, which keeps a simulated run free of real I/O and real time.
+in the runtime's process instead, which keeps a simulated run free of real I/O and real time.
 """
 from __future__ import annotations
 

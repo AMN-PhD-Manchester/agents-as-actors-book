@@ -2,7 +2,7 @@
 
 A session asks this actor before it runs a tool call that needs approval, and the actor holds the
 request until someone decides through the console or the terminal, or answers at once when it runs
-under the automatic policy. The automatic policy covers untainted calls alone, so a call from a
+under the automatic policy. The automatic policy covers untainted calls, so a call from a
 session that has read untrusted input always waits for a person. The session journals each
 decision, so a session that restarts carries on with the answers it already has, and a request that
 was waiting when the session crashed is asked again by the new incarnation.

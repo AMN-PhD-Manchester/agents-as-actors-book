@@ -1,7 +1,7 @@
 """OpenTelemetry export, built from the runtime's event bus.
 
 The exporter is one more subscriber to the event bus, like the console, so the kernel and the agents
-carry no tracing code of their own. It follows the OpenTelemetry GenAI semantic conventions, which
+carry no tracing code. It follows the OpenTelemetry GenAI semantic conventions, which
 are still marked as in development. Each task becomes an ``invoke_agent`` span, each model call a
 ``chat`` span and each tool call an ``execute_tool`` span, and a sub-agent's span sits under the tool
 call that started it. Failures, restarts, retries and reconciled side effects appear as span events,

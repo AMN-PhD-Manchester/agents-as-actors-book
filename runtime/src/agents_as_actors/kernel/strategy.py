@@ -21,10 +21,10 @@ class Strategy:
     """How a parent treats a failing child.
 
     ``kind`` decides which children restart together. With ``one_for_one`` the failed child
-    restarts alone, with ``one_for_all`` all of the parent's children restart, and with
+    restarts and its siblings carry on, with ``one_for_all`` all of the parent's children restart, and with
     ``rest_for_one`` the failed child restarts along with the children started after it.
     More than ``max_restarts`` restarts within ``within`` seconds escalate the failure to the
-    parent's own supervisor, which stops a crash loop from spinning forever.
+    supervisor above the parent, which stops a crash loop from spinning forever.
     """
 
     kind: str = "one_for_one"

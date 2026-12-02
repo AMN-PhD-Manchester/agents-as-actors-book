@@ -3,7 +3,7 @@
 The simulator runs the whole runtime on an event loop whose clock is virtual. When no actor has
 work to do, the loop jumps straight to the next timer, so a ticket that takes minutes of model
 latency, backoff and timeouts finishes in a fraction of a second. The scripted models, the fault
-plan and the actors' own random choices all come from one seed, and the tests run in-process, so
+plan and the actors' random choices all come from one seed, and the tests run in-process, so
 the same seed gives the same run event for event, and a failing seed can be replayed until the bug
 is found.
 

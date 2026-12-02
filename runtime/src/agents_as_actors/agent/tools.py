@@ -66,7 +66,7 @@ class ToolActor(Actor):
 
     Calls to compensable and irreversible tools go through the effect ledger under an idempotency
     key. With ``key_scope="call"`` the key comes from the task and the call id, and with
-    ``key_scope="task"`` it comes from the task alone, which allows one such effect per task even
+    ``key_scope="task"`` it comes from the task without the call id, which allows one such effect per task even
     when the model asks for it again under a new call id.
     """
 

@@ -47,7 +47,7 @@ Open a notebook in this repository or launch it in Google Colab.
 
 ## Run the notebooks locally
 
-The quickest way in is the Open in Colab badge in the table above, which needs no setup. To run the notebooks on your own machine, use Python 3.11 or later.
+The quickest way in is the Open in Colab badge in the table above, which needs no setup. To run the notebooks on your machine, use Python 3.11 or later.
 
 ```sh
 python3 -m venv .venv

@@ -1,9 +1,9 @@
 """Sandboxed processes for tools that run code the agent wrote.
 
-Each command runs in a process of its own with a scrubbed environment, so API keys and tokens in the
+Each command runs in a separate process with a scrubbed environment, so API keys and tokens in the
 runtime's environment stay out of reach, and with limits on CPU time, file size and open files. On
 macOS the process also runs under ``sandbox-exec`` with a profile that denies the network and
-allows writes inside the workspace and a temporary directory of the sandbox's own, and on Linux it
+allows writes inside the workspace and a temporary directory that belongs to the sandbox, and on Linux it
 runs under ``bwrap`` with the network unshared and the filesystem read-only outside those two, when
 bwrap is installed and allowed to create namespaces. ``level`` says which of these the machine
 supports, and a cancelled or
