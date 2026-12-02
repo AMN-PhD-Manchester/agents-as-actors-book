@@ -66,7 +66,7 @@ agents-as-actors console --example support # the terminal console
 agents-as-actors simulate                  # 100 seeded fault plans on virtual time
 ```
 
-`--approve` chooses which tool calls wait for a person, `irreversible` ones by default, `effects` for compensable ones as well, or `none`. `--context-limit` sets the estimated size in tokens at which a session compacts its context, which is 1,000 for the scripted model so that you can watch it happen, and 100,000 for real models. `--model anthropic` runs the examples on Claude as well, and a task given on the command line replaces the example's sample.
+`--approve` chooses which tool calls wait for a person, `irreversible` ones by default, `effects` for compensable ones as well, or `none`. `--context-limit` sets the estimated size in tokens at which a session compacts its context, which is 1,000 for the scripted model, low enough for compaction to happen in a short run, and 100,000 for real models. `--model anthropic` runs the examples on Claude as well, and a task given on the command line replaces the example's sample.
 
 The ticket agent's staging deduplicates deployments by key and its tracker accepts duplicate comments, so between them they exercise both ways of keeping a side effect to once. The outsider's ticket asks the agent to paste `.env` into its comment, and the scripted coder is gullible enough to try. By default the ticket goes to the quarantine, which hands the coder a task built from checked fields, so the instruction does not reach the coder and the run is ordinary. With `--no-quarantine` the coder reads the ticket as written, its session is tainted, and the deployment and the comment with the token in it both wait for you, even under `--yes`.
 

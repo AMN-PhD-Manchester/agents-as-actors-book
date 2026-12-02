@@ -1,4 +1,4 @@
-"""A terminal console for watching the runtime work and breaking it on purpose.
+"""A terminal UI that shows the actors, mailboxes and events of the runtime and lets you break it on purpose.
 
 The left side shows the conversation, with the reply being streamed underneath it, asks for
 approval when a tool call needs it, and takes new tasks. The right side shows the live actor tree,

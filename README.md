@@ -10,7 +10,7 @@ This repository accompanies *Agents as Actors*, a book in progress by Adrian Mir
 
 ## The runtime
 
-[`runtime/`](runtime) holds the agent runtime that the book builds chapter by chapter, a working prototype in Python on an actor kernel. An application describes its tools, the services behind them and its agents, and the runtime supervises the parts, journals the decisions, keeps side effects to one per key, asks a person before risky tool calls and reads untrusted input in quarantine, with a terminal UI for watching it work and breaking it on purpose and a simulator that runs it on virtual time under seeded faults. It runs a coding agent on a repository you point it at, the book's ticket agent and a customer support agent, and its [README](runtime/README.md) shows how to run them on a scripted model, on Claude or on an OpenAI-compatible model, and how to build an agent of your choosing on it.
+[`runtime/`](runtime) holds the agent runtime that the book builds chapter by chapter, a working prototype in Python on an actor kernel. An application describes its tools, the services behind them and its agents, and the runtime supervises the parts, journals the decisions, keeps side effects to one per key, asks a person before risky tool calls and reads untrusted input in quarantine, with a terminal UI for driving it and breaking it on purpose and a simulator that runs it on virtual time under seeded faults. It runs a coding agent on a repository you point it at, the book's ticket agent and a customer support agent, and its [README](runtime/README.md) shows how to run them on a scripted model, on Claude or on an OpenAI-compatible model, and how to build an agent of your choosing on it.
 
 ```sh
 cd runtime
