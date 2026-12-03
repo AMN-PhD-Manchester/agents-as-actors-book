@@ -13,16 +13,16 @@
             This is the runtime the book builds, with the same supervisors, actors and names as its console. A coding agent
             reads auth.py and its test, runs the tests, writes the fix and asks a reviewer sub-agent to check it. It then
             deploys to staging and, once a person approves, comments on the ticket. Meanwhile a small model names the thread
-            and summarises earlier steps when the context grows long.
+            and summarizes earlier steps when the context grows long.
           </p>
           <p>
             The video, about two and a half minutes long, records the real terminal console. During the run the model is
-            overloaded, the context is compacted, staging and the ticket tracker both lose an acknowledgement, the agent's
+            overloaded, the context is compacted, staging and the ticket tracker both lose an acknowledgment, the agent's
             session crashes, and a person approves the comment. The runtime recovers from these faults without repeating the
             deployment or the comment.
           </p>
           <p>
-            The simulation below runs the runtime in your browser. Run the ticket, then crash an actor, lose an acknowledgement or overload the model. The journal and the effect
+            The simulation below runs the runtime in your browser. Run the ticket, then crash an actor, lose an acknowledgment or overload the model. The journal and the effect
             ledger still keep the run to one deployment and one comment. A scripted model stands in for real ones, as it
             does by default in the runtime.
           </p>
@@ -47,7 +47,7 @@
     <div class="rt-controls">
       <div class="rt-buttons" role="toolbar" aria-label="Simulation controls">
         <button type="button" class="rt-btn rt-primary" data-rt="run">Run the ticket</button>
-        <button type="button" class="rt-btn" data-rt="ack" aria-pressed="false">Lose the next acknowledgement</button>
+        <button type="button" class="rt-btn" data-rt="ack" aria-pressed="false">Lose the next acknowledgment</button>
         <button type="button" class="rt-btn" data-rt="overload" aria-pressed="false">Overload the model</button>
         <button type="button" class="rt-btn" data-rt="reset">Reset</button>
         <div class="rt-speed" role="group" aria-label="Simulation speed">
@@ -696,7 +696,7 @@
           s.deployments[key] = result;
           if (s.loseNextAck) {
             s.loseNextAck = false;
-            return { lost: 'the deployment happened, but the acknowledgement was lost' };
+            return { lost: 'the deployment happened, but the acknowledgment was lost' };
           }
           return { result };
         },
@@ -707,7 +707,7 @@
           rt.tracker.comments.push({ ticket, text: input.text, key });
           if (rt.tracker.loseNextAck) {
             rt.tracker.loseNextAck = false;
-            return { lost: 'the comment happened, but the acknowledgement was lost' };
+            return { lost: 'the comment happened, but the acknowledgment was lost' };
           }
           return { result: `Posted a comment on ${ticket}.` };
         },
@@ -787,7 +787,7 @@
                 onLost: () => at(rt.now + LOST_NOTICE_MS, live(() => {
                   rt.effects.set(key, { status: 'unknown', result: null });
                   ctx.publish('effect_unknown', `${key} attempt ${n}, ${outcome.lost}`, { key });
-                  findByKey((found) => (found != null ? confirm(found, 'found by lookup after a lost acknowledgement') : attempt(n + 1)));
+                  findByKey((found) => (found != null ? confirm(found, 'found by lookup after a lost acknowledgment') : attempt(n + 1)));
                 })),
               });
             } else {
@@ -1058,7 +1058,7 @@
       return events.some((e) => e.kind === 'final') ? 'finished' : 'unfinished';
     }
 
-    // Whether the ticket can be sent, which it can again if a crash lost it before the session journalled it.
+    // Whether the ticket can be sent, which it can again if a crash lost it before the session journaled it.
     function canSubmit() {
       if (rt.opening || rt.sending || journalState() !== 'empty') return false;
       const cell = lookup(`/sessions/${rt.taskId}`);
@@ -1091,7 +1091,7 @@
       loseNextAck(on = true) {
         rt.staging.loseNextAck = on;
         rt.tracker.loseNextAck = on;
-        note(on ? 'Staging and the tracker will lose their next acknowledgement.' : 'Staging and the tracker will acknowledge as usual.');
+        note(on ? 'Staging and the tracker will lose their next acknowledgment.' : 'Staging and the tracker will acknowledge as usual.');
       },
       overload(on = true) {
         rt.providers.main.failNext = on ? 2 : 0;
@@ -1835,7 +1835,7 @@
      the counters' left border are thicker and meet in a heavier seam down the middle, which is where the two halves
      split apart first on narrower screens. */
   .rt-controls { --rt-line: #aeb5be; --rt-seam: 2px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 16px; border-top: 1px solid var(--rt-line); border-left: 1px solid var(--rt-line); }
-  /* Three actions over the three speeds, with Reset beside both rows, and 1px gaps over the rule colour as dividers. */
+  /* Three actions over the three speeds, with Reset beside both rows, and 1px gaps over the rule color as dividers. */
   .rt-buttons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.15fr) auto; }
   .rt-buttons, .rt-stats, .rt-speed { gap: 0; }
   .rt-btn, .rt-speed button, .rt-stats div { border-right: 1px solid var(--rt-line); border-bottom: 1px solid var(--rt-line); }
@@ -1850,7 +1850,7 @@
   .rt-btn[aria-pressed="true"]::before { content: "● "; color: #b26a00; }
   .rt-speed button[aria-pressed="true"] { background: var(--ink); color: #fff; }
   .rt-btn:focus-visible, .rt-speed button:focus-visible, .rt-feed:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  /* Three counters over two, each label above its number, both centred. */
+  /* Three counters over two, each label above its number, both centered. */
   .rt-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; border-left: var(--rt-seam) solid var(--rt-line); }
   .rt-stats div { display: flex; grid-column: span 2; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 46px; padding: 5px 16px; background: var(--paper); text-align: center; }
   .rt-stats div:nth-child(n+4) { grid-column: span 3; }

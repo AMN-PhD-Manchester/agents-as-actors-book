@@ -26,7 +26,7 @@ class ToolError(Exception):
 
 
 class OutcomeUnknown(Exception):
-    """The tool may or may not have changed the world, as when an acknowledgement is lost."""
+    """The tool may or may not have changed the world, as when an acknowledgment is lost."""
 
 
 @dataclass
@@ -63,7 +63,7 @@ class ToolOutcome:
 
 
 class ToolActor(Actor):
-    """Runs one tool, one call at a time, which also serialises calls that share its resource.
+    """Runs one tool, one call at a time, which also serializes calls that share its resource.
 
     Calls to compensable and irreversible tools go through the effect ledger under an idempotency
     key. With ``key_scope="call"`` the key comes from the task and the call id, and with

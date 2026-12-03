@@ -31,7 +31,7 @@ from .tools import Invoke, ToolOutcome
 FINISHED = ("done", "failed", "stopped", "refused", "cancelled")
 
 COMPACT_PROMPT = (
-    "You summarise an agent's work on a task so that it can carry on with a shorter context. Keep the decisions it "
+    "You summarize an agent's work on a task so that it can carry on with a shorter context. Keep the decisions it "
     "made, the files and facts it learned, the tool results that still matter and what remains to be done, in plain "
     "prose of at most 200 words."
 )
@@ -376,7 +376,7 @@ class AgentSession(Actor):
         else:
             self._record("compacted", {"upto": cut, "summary": summary, "usage": reply.usage})
             after = self._context_size()
-            self.ctx.publish("compacted", f"summarised {cut} earlier entries, about {before} tokens down to {after}",
+            self.ctx.publish("compacted", f"summarized {cut} earlier entries, about {before} tokens down to {after}",
                              task=self.task_id, agent=self.spec.name, entries=cut, before=before, after=after)
         self.ctx.self_ref.tell(Step())
 
@@ -479,7 +479,7 @@ class AgentSession(Actor):
 
 
 def _render(entries: list[dict]) -> str:
-    """The part of a transcript being compacted, as plain text for the model that summarises it."""
+    """The part of a transcript being compacted, as plain text for the model that summarizes it."""
     names: dict[str, str] = {}
     lines = []
     for entry in entries:

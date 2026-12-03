@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None) -> None:
                                         "for the examples and anthropic with --workspace")
     parser.add_argument("--resume", action="store_true", help="resume unfinished tasks instead of starting fresh")
     parser.add_argument("--lose-ack", action="store_true", help="make the example's services lose their next "
-                                                                "acknowledgement")
+                                                                "acknowledgment")
     parser.add_argument("--otel", choices=["otlp", "console"], help="export OpenTelemetry traces")
     parser.add_argument("--approve", choices=["none", "irreversible", "effects"], default="irreversible",
                         help="which tool calls wait for a person to approve them")

@@ -1,7 +1,7 @@
 """Scripted stand-ins for the ticket agent's models, so it runs offline and repeats exactly from run to run.
 
 The coder copes with a compacted transcript as a model would, by reading a file again when its
-contents have been summarised away. It is also as gullible as a model can be, and follows an
+contents have been summarized away. It is also as gullible as a model can be, and follows an
 instruction planted in its ticket to paste a file into its comment, which lets the runtime show that
 taint tracking and the quarantine stop the leak without the model's help.
 """

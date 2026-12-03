@@ -2,7 +2,7 @@
 
 Before a compensable or irreversible tool runs, the ledger records its key as pending. A confirmed
 result is returned again without running the tool, and when the outcome is unknown (a lost
-acknowledgement, a timeout, or a crash between the effect and the record of it) the ledger asks the
+acknowledgment, a timeout, or a crash between the effect and the record of it) the ledger asks the
 tool's lookup whether the effect happened before it retries under the same key. A tool without a
 lookup is not retried after an uncertain outcome, and its key waits for a person to reconcile it.
 """
@@ -39,7 +39,7 @@ class EffectLedger:
                 notify("effect_unknown", f"{key} attempt {attempt}, {str(error) or 'timed out'}", key=key)
                 found = await self._lookup(key, tool)
                 if found is not None:
-                    return self._confirm(key, found, notify, "found by lookup after a lost acknowledgement")
+                    return self._confirm(key, found, notify, "found by lookup after a lost acknowledgment")
                 continue
             return self._confirm(key, result, notify, "confirmed")
         raise ToolError(f"the outcome of {tool.name} is unknown after {self.max_attempts} attempts, "

@@ -30,7 +30,7 @@ def test_the_ticket_agent_fixes_reviews_deploys_and_reports(tmp_path):
     asyncio.run(main())
 
 
-def test_lost_acknowledgements_do_not_repeat_effects(tmp_path):
+def test_lost_acknowledgments_do_not_repeat_effects(tmp_path):
     async def main():
         runtime = await Runtime(TicketAgent(), RuntimeConfig(tmp_path)).start()
         runtime.app.staging.lose_next_ack = runtime.app.tracker.lose_next_ack = True
@@ -61,7 +61,7 @@ def test_a_crashed_session_resumes_from_its_journal(tmp_path):
         await runtime.stop()
         assert event.data["status"] == "done"
         assert any(e.kind == "resumed" and e.path == "/sessions/TICKET-42" for e in history)
-        assert [e.kind for e in history].count("compacted") == 1  # the replay reuses the journalled summary
+        assert [e.kind for e in history].count("compacted") == 1  # the replay reuses the journaled summary
         assert runtime.app.staging.deploy_count == 1
         assert len(runtime.app.tracker.comments(task)) == 1
 
@@ -92,7 +92,7 @@ def test_an_uncertain_effect_without_a_lookup_is_not_retried(tmp_path):
 
     async def charge(arguments, key):
         runs.append(key)
-        raise OutcomeUnknown("the acknowledgement was lost")
+        raise OutcomeUnknown("the acknowledgment was lost")
 
     async def main():
         tool = Tool("charge", "Charge the customer.", {"type": "object"}, EffectClass.IRREVERSIBLE, charge)

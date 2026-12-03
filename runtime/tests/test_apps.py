@@ -7,7 +7,7 @@ from agents_as_actors import App, Runtime, RuntimeConfig
 from agents_as_actors.agent import EffectClass, ModelReply, Tool, ToolError
 from agents_as_actors.agent.scripted import caller, compactor, done, retry_failed, exchanges, titler
 from agents_as_actors.coding import CodingAgent
-from agents_as_actors.examples.stored import LostAcknowledgement
+from agents_as_actors.examples.stored import LostAcknowledgment
 from agents_as_actors.examples.support import OUTSIDER_EMAIL, SAMPLE_EMAIL, SupportAgent
 from agents_as_actors.sim import campaign
 from agents_as_actors.workspace import workspace_tools
@@ -65,7 +65,7 @@ def test_a_tainted_support_session_holds_the_planted_refund_for_a_person(tmp_pat
     assert [refund["order"] for refund in app.payments.refunds(task)] == ["A-1042"]
 
 
-def test_lost_acknowledgements_do_not_repeat_a_refund_or_a_reply(tmp_path):
+def test_lost_acknowledgments_do_not_repeat_a_refund_or_a_reply(tmp_path):
     async def main():
         app = SupportAgent()
         runtime = await Runtime(app, RuntimeConfig(tmp_path)).start()
@@ -100,7 +100,7 @@ class Notes(App):
             self.published.append((key, arguments["text"]))
             if self.lose:
                 self.lose = False
-                raise LostAcknowledgement("the note was published, but the acknowledgement was lost")
+                raise LostAcknowledgment("the note was published, but the acknowledgment was lost")
             return "Published."
 
         async def find(key):

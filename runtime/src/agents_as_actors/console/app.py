@@ -250,8 +250,8 @@ class RuntimeConsole(App):
 
     def action_lose_ack(self) -> None:
         services = self.runtime.app.lose_next_ack()
-        self._note(f"{services} will lose their next acknowledgement." if services else
-                   "This agent's tools have no services that can lose an acknowledgement.")
+        self._note(f"{services} will lose their next acknowledgment." if services else
+                   "This agent's tools have no services that can lose an acknowledgment.")
 
     def action_overload(self) -> None:
         model = self.runtime.main_model

@@ -55,7 +55,7 @@ def succeeded(calls, name: str) -> list[dict]:
     return [result for c, result in calls if c["name"] == name and result and not result["is_error"]]
 
 
-def summarised(transcript: list[dict]) -> set[str]:
+def summarized(transcript: list[dict]) -> set[str]:
     """The calls a compaction summary says succeeded, which a policy counts as done, as a model would."""
     found = re.findall(r"The calls that succeeded were ([^.]+)\.", transcript[0]["text"]) if transcript else []
     return {name for names in found for name in names.split(", ")}
@@ -63,11 +63,11 @@ def summarised(transcript: list[dict]) -> set[str]:
 
 def done(transcript: list[dict]) -> set[str]:
     """The tools that have succeeded at least once, in the transcript or in a summary of the earlier part."""
-    return {c["name"] for c, r in exchanges(transcript) if r and not r["is_error"]} | summarised(transcript)
+    return {c["name"] for c, r in exchanges(transcript) if r and not r["is_error"]} | summarized(transcript)
 
 
 def compactor(request: ModelRequest) -> ModelReply:
-    """Summarises the calls made so far, in the form ``summarised`` reads back."""
+    """Summarizes the calls made so far, in the form ``summarized`` reads back."""
     text = request.transcript[0]["text"]
     lines = text.splitlines()
     calls = [line.removeprefix("Agent called ") for line in lines if line.startswith("Agent called ")]

@@ -8,7 +8,7 @@ run in-process, so a seed gives one run, event for event, and a failing seed can
 replayed until the bug is found.
 
 A run follows a fault plan drawn from its seed, which crashes the session, the model actor, a tool
-actor or a whole supervisor, overloads the model and loses acknowledgements, at moments in virtual
+actor or a whole supervisor, overloads the model and loses acknowledgments, at moments in virtual
 time. After the run the simulator checks the invariants the runtime promises, which are that the
 task finishes, the application's side effects happen once, such as one deployment and one comment
 for the ticket or one refund, one return label and one reply for the support case, and no failure

@@ -69,7 +69,7 @@ class App:
         return type(self).scripted is not App.scripted
 
     def lose_next_ack(self) -> str:
-        """Makes the services lose their next acknowledgement, and says which ones will."""
+        """Makes the services lose their next acknowledgment, and says which ones will."""
         return ""
 
     def effects(self, task: str | None = None) -> dict[str, int]:

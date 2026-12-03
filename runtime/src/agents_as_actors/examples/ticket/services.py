@@ -2,7 +2,7 @@
 
 Staging deduplicates deployments by idempotency key, the way payment APIs do. The ticket tracker
 accepts duplicate comments, so the runtime has to make sure a comment is posted once. Both can lose
-the next acknowledgement on purpose, applying the change and then failing to say so.
+the next acknowledgment on purpose, applying the change and then failing to say so.
 """
 from __future__ import annotations
 
