@@ -10,21 +10,21 @@
       <div class="rt-head-body">
         <div class="rt-intro">
           <p>
-            This is the runtime the book builds, with the supervisors, actors and names you will find in its console. A
-            coding agent reads auth.py and its test, runs the tests, writes the fix, asks a reviewer sub-agent to check it,
-            deploys to staging and, once a person approves it, comments on the ticket, while a small model names the thread
-            and summarises the earlier steps when the context grows long.
+            This is the runtime the book builds, with the same supervisors, actors and names as its console. A coding agent
+            reads auth.py and its test, runs the tests, writes the fix and asks a reviewer sub-agent to check it. It then
+            deploys to staging and, once a person approves, comments on the ticket. Meanwhile a small model names the thread
+            and summarises earlier steps when the context grows long.
           </p>
           <p>
-            The video records the real terminal console, about two and a half minutes long, as the model is overloaded,
-            the context is compacted, staging and the ticket tracker both lose an acknowledgement, the agent's session is
-            crashed and a person approves the comment, and the runtime recovers from the faults without repeating the
+            The video, about two and a half minutes long, records the real terminal console. During the run the model is
+            overloaded, the context is compacted, staging and the ticket tracker both lose an acknowledgement, the agent's
+            session crashes, and a person approves the comment. The runtime recovers from these faults without repeating the
             deployment or the comment.
           </p>
           <p>
-            The simulation below runs the runtime in your browser. Run the ticket, then crash an actor, lose an
-            acknowledgement or overload the model, and the journal and the effect ledger still keep the run to one deployment
-            and one comment. A scripted model stands in for the real ones, as it does by default in the runtime.
+            The simulation below runs the runtime in your browser. Run the ticket, then crash an actor, lose an acknowledgement or overload the model. The journal and the effect
+            ledger still keep the run to one deployment and one comment. A scripted model stands in for real ones, as it
+            does by default in the runtime.
           </p>
           <p class="rt-code">
             <a class="rt-badge" href="https://github.com/nenuadrian/agents-as-actors-book/tree/main/runtime"
