@@ -1,12 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 58 58" role="img" aria-label="Agents as Actors">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Agents as Actors">
   <title>Agents as Actors</title>
-  <!-- No background: a thin white halo keeps the black A visible on dark tab bars. -->
-  <path d="M12 55 32 9l20 46" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M12 55 32 9l20 46" fill="none" stroke="#171b1f" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M22 54 32 31l10 23M26 44.8h12" fill="none" stroke="#171b1f" stroke-width="5.2" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M22 54 32 31l10 23M26 44.8h12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-  <g fill="#fff" stroke="#171b1f" stroke-width="1.9">
-    <circle cx="32" cy="31" r="4.2"/><circle cx="26" cy="44.8" r="4.2"/><circle cx="38" cy="44.8" r="4.2"/>
-    <circle cx="22" cy="54" r="4.2"/><circle cx="42" cy="54" r="4.2"/>
+  <rect width="64" height="64" rx="12" fill="#171b1f"/>
+  <path d="M13.5 53 32 11l18.5 42" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M23 52.2 32 31.5l9 20.7M26.6 43.9h10.8" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#fff">
+    <circle cx="32" cy="31.5" r="3.2"/><circle cx="26.6" cy="43.9" r="3.2"/><circle cx="37.4" cy="43.9" r="3.2"/>
+    <circle cx="23" cy="52.2" r="3.2"/><circle cx="41" cy="52.2" r="3.2"/>
   </g>
 </svg>
