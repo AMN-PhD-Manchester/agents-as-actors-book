@@ -93,7 +93,7 @@ const parts = [
             </div>
             <ol class="chapter-list">
               {chapters.filter((chapter) => chapter.number >= part.range[0] && chapter.number <= part.range[1]).map((chapter) => (
-                <li>
+                <li id={`chapter-${chapter.number}`}>
                   <span class="chapter-number">{String(chapter.number).padStart(2, '0')}</span>
                   <span class="chapter-title">{chapter.title}</span>
                   <a

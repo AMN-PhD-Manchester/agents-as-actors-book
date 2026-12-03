@@ -24,7 +24,8 @@
           <p>
             The simulation below runs the runtime in your browser. Run the ticket, then crash an actor, lose an acknowledgment or overload the model. The journal and the effect
             ledger still keep the run to one deployment and one comment. A scripted model stands in for real ones, as it
-            does by default in the runtime.
+            does by default in the runtime. Hover an actor to trace its supervisor and the actors it messages, open it with
+            its magnifier, or take the guided tour.
           </p>
           <p class="rt-code">
             <a class="rt-badge" href="https://github.com/nenuadrian/agents-as-actors-book/tree/main/runtime"
@@ -78,9 +79,21 @@
         <li><svg viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" rx="3" class="rt-card rt-down" /></svg>crashed or restarting</li>
       </ul>
     <div class="rt-stage">
+      <div class="rt-guide">
+        <p class="rt-hint" data-rt="hint"></p>
+      </div>
       <p class="rt-swipe">Swipe the diagram sideways to see all of the runtime.</p>
       <div class="rt-scroll">
-        <svg class="rt-svg" viewBox="0 0 1200 650" role="group" aria-label="The runtime's actor tree, journal, effect ledger and the systems outside it. Actors that can be crashed are buttons, reached with Tab, and Enter crashes them."></svg>
+        <svg class="rt-svg" viewBox="0 0 1200 650" role="group" aria-label="The runtime's actor tree, journal, effect ledger and the systems outside it. Actors that can be crashed are buttons, reached with Tab, and Enter crashes them. Each actor and store has a magnifier button that opens a panel showing its state."></svg>
+        <aside class="rt-inspector" data-rt="inspector" aria-labelledby="rt-insp-title" hidden>
+          <div class="rt-insp-head">
+            <p class="rt-insp-kind" data-rt="insp-kind"></p>
+            <button type="button" class="rt-insp-close" data-rt="insp-close" aria-label="Close the panel">×</button>
+          </div>
+          <p class="rt-insp-title" id="rt-insp-title" data-rt="insp-title"></p>
+          <div class="rt-insp-body" data-rt="insp-body"></div>
+          <p class="rt-insp-chapter" data-rt="insp-chapter"></p>
+        </aside>
       </div>
       <p class="rt-sr" aria-live="polite" data-rt="announce"></p>
     </div>
@@ -93,6 +106,30 @@
       <div class="rt-panel">
         <p class="rt-label" id="rt-log-label">Runtime events</p>
         <ol class="rt-feed rt-log" data-rt="log" aria-labelledby="rt-log-label" tabindex="0"></ol>
+      </div>
+    </div>
+
+    <button type="button" class="rt-launch" data-rt="tour-start" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.2" /><path d="M8 6.4v7.2l5.6-3.6z" /></svg>
+      Guided tour
+    </button>
+    <div class="rt-tour" data-rt="tour" role="dialog" aria-labelledby="rt-tour-title" hidden>
+      <div class="rt-tour-head">
+        <p class="rt-tour-meta"><span data-rt="tour-count"></span><span class="rt-tour-paused" data-rt="tour-paused" hidden>paused</span></p>
+        <div class="rt-tour-tools">
+          <button type="button" data-rt="tour-min" aria-label="Fold the tour" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5" /></svg></button>
+          <button type="button" data-rt="tour-exit" aria-label="Exit the tour"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 3 6 6M9 3 3 9" /></svg></button>
+        </div>
+      </div>
+      <ol class="rt-tour-dots" data-rt="tour-dots" aria-hidden="true"></ol>
+      <p class="rt-tour-title" id="rt-tour-title" data-rt="tour-title"></p>
+      <div class="rt-tour-more">
+        <p class="rt-tour-body" data-rt="tour-body"></p>
+        <p class="rt-tour-chapter">More in <a data-rt="tour-chapter" href="#chapters"></a></p>
+      </div>
+      <div class="rt-tour-actions">
+        <button type="button" class="rt-tour-secondary" data-rt="tour-secondary"></button>
+        <button type="button" class="rt-tour-primary" data-rt="tour-primary"></button>
       </div>
     </div>
   </div>
@@ -1216,6 +1253,85 @@
     }
     return points[points.length - 1];
   }
+  // The stretch of a route between two fractions of its length, for the trail behind a message.
+  function slicePath(points, u0, u1) {
+    const total = lengthOf(points);
+    const a = Math.max(0, u0) * total;
+    const b = Math.min(1, u1) * total;
+    if (!total || b - a < 1) return null;
+    const out = [pointAt(points, a / total)];
+    let walked = 0;
+    for (let i = 1; i < points.length; i++) {
+      walked += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+      if (walked > a && walked < b) out.push(points[i]);
+    }
+    out.push(pointAt(points, b / total));
+    return out;
+  }
+  const pathD = (points) => 'M' + points.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' L');
+
+  // ----- who supervises whom and who messages whom, for tracing, looking inside and the tour -----
+
+  const TASK = '/sessions/TICKET-42';
+  const SUBAGENTS = `${TASK}/subagents`;
+  const REVIEWER = 'reviewer';                       // the latest reviewer sub-agent, whatever its name
+  const REVIEWER_ROUTE = `${SUBAGENTS}/reviewer`;    // any path under subagents routes as the reviewer
+  const CONCURRENCY = { main: 2, small: 4 };         // as the tree in createRuntime starts the model actors
+  const CHAPTERS = {
+    2: 'The Actor Model for Agent Engineers', 3: 'Mapping Agents onto Actors', 4: 'Message Protocols and State Ownership',
+    5: 'Model Actors and Asynchronous Inference', 6: 'Tool Actors and Capability Boundaries', 8: 'Supervision and Failure Recovery',
+    9: 'The Reliability Mathematics of Supervised Agents', 10: 'Durable Actors and Event Sourcing', 11: 'Side Effects Under Supervision',
+    14: 'Coordination Protocols Inside and Between Agents',
+  };
+  const PARENT = { '/models/main': '/models', '/models/small': '/models', [TASK]: '/sessions', [SUBAGENTS]: TASK, [REVIEWER]: SUBAGENTS };
+  TOOLS.forEach((tool) => { PARENT[`/tools/${tool.name}`] = '/tools'; });
+  // Pairs of boxes that exchange messages, along the wires drawn between them.
+  const LINKS = [
+    ['ticket', '/sessions'], ['ticket', TASK], [TASK, SUBAGENTS], [TASK, REVIEWER], [TASK, 'journal'],
+    [TASK, '/models/main'], [TASK, '/models/small'], [REVIEWER, '/models/main'],
+    ...TOOLS.map((tool) => [TASK, `/tools/${tool.name}`]), [REVIEWER, '/tools/read_file'], [REVIEWER, '/tools/run_tests'],
+    ['/models/main', 'providers'], ['/models/small', 'providers'],
+    ...TOOLS.map((tool) => [`/tools/${tool.name}`, tool.service ? 'ledger' : 'workspace']),
+    ['ledger', 'staging'], ['ledger', 'tracker'],
+  ];
+  const EFFECT = {
+    pure: 'Pure. It changes nothing, so a retry is always safe.',
+    idempotent: 'Idempotent. Doing it twice leaves the same result as doing it once.',
+    compensable: 'Compensable. It changes the world but can be undone, and it runs once per key through the effect ledger.',
+    irreversible: 'Irreversible. It cannot be undone, so the effect ledger makes sure it happens once.',
+  };
+  const DESC = {
+    '/models': [8, '/models is a supervisor. It restarts a crashed model actor on its own, one_for_one, and escalates after more than five restarts in ten seconds.'],
+    '/models/main': [5, 'The main model actor. TICKET-42 and the reviewer send it Complete requests, and it calls the provider in the background, retrying with backoff when the provider is overloaded.'],
+    '/models/small': [5, 'The small model actor, which writes the thread title, up to four calls at once.'],
+    '/tools': [8, '/tools supervises one actor per tool, so a hanging or crashing tool is restarted without taking the session down.'],
+    '/sessions': [8, '/sessions starts one agent session per ticket and restarts a crashed session, which then carries on from its journal.'],
+    [TASK]: [3, 'TICKET-42, the coder agent session. It asks the models, calls the tools and journals every step, handling one message at a time from its mailbox.'],
+    [SUBAGENTS]: [8, 'A dynamic supervisor inside the session. It starts sub-agents when the coder asks for them, at most two at once.'],
+    [REVIEWER]: [14, 'The reviewer sub-agent. It is temporary, so a crash stops it instead of restarting it, and the coder gets an error back to handle.'],
+    journal: [10, 'Durable state. Every model reply and tool result is appended before the session goes on, and a restarted session replays it instead of calling the model again.'],
+    ledger: [11, 'Durable state with one key per side effect. A lost acknowledgment is settled by looking the key up, not by doing the effect again.'],
+    providers: [5, 'Outside the process, the model APIs. Scripted models stand in for Claude, OpenAI and Ollama here.'],
+    workspace: [6, 'Outside the process, the repository the agent fixes.'],
+    staging: [11, 'Outside the process, staging, which dedupes deployments by key.'],
+    tracker: [11, 'Outside the process, the ticket tracker. It keeps duplicate comments, so the ledger has to stop them.'],
+    ticket: [4, 'The ticket enters the runtime as a RunTask message to /sessions.'],
+  };
+  TOOLS.forEach((tool) => {
+    DESC[`/tools/${tool.name}`] = [tool.service ? 11 : 6, `A tool actor under /tools. ${EFFECT[tool.effect]}`];
+  });
+  function routeFor(a, b) {
+    if (a === TASK && b === 'journal') return [[592, GEO.task.y + GEO.task.h], [592, GEO.journal.y]];
+    if (a === 'journal' && b === TASK) return routeFor(b, a).reverse();
+    const real = (key) => (key === REVIEWER ? REVIEWER_ROUTE : key);
+    return routeBetween(real(a), real(b));
+  }
+  function descends(key, ancestor) {
+    for (let p = PARENT[key]; p; p = PARENT[p]) if (p === ancestor) return true;
+    return false;
+  }
+  const chapterLink = (n) => `<a href="#chapter-${n}">Chapter ${n}, ${CHAPTERS[n]}</a>`;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const demoRoot = document.querySelector('.rt-section');
   if (demoRoot) initDemo(demoRoot);
@@ -1260,6 +1376,14 @@
     let last = 0;
     let seen = 0;
     let supLines = [];
+    let paused = false;          // the tour holds the simulation while a step is read
+    let hoverKey = null;         // the box under the pointer or keyboard focus, traced
+    let inspectKey = null;       // the box whose panel is open
+    let focusSig = '';
+    let heat = new Map();        // how warm each route is from the messages that travel it
+    let heatUpTo = 0;
+    let heatAt = 0;
+    let inspHtml = '';
 
     // Corner radii for the boxes, largest for the kernel that holds the rest.
     const RADIUS = { card: 8, column: 10, kernel: 14 };
@@ -1307,6 +1431,35 @@
         }
       });
     }
+    // A box that traces its supervisor and the boxes it messages while the pointer or keyboard focus is on it.
+    function traceable(g, key) {
+      g.classList.add('rt-hoverable');
+      els.nodes[key] = g;
+      const enter = () => setHover(key);
+      const leave = () => { if (hoverKey === key) setHover(null); };
+      g.addEventListener('pointerenter', enter);
+      g.addEventListener('pointerleave', leave);
+      g.addEventListener('focusin', enter);
+      g.addEventListener('focusout', leave);
+    }
+    // The magnifier that opens a box's panel. It keeps its clicks and keys from the crash handler of the box around it.
+    function lens(parent, x, y, key, label) {
+      const g = el('g', { class: 'rt-lens', transform: `translate(${x.toFixed(1)} ${y})`, tabindex: '0', role: 'button',
+        'aria-label': `Look inside ${label}` }, parent);
+      el('title', {}, g).textContent = `Look inside ${label}`;
+      el('circle', { r: 9, class: 'rt-lens-disc' }, g);
+      el('circle', { cx: -1.3, cy: -1.3, r: 3.6, class: 'rt-lens-glass' }, g);
+      el('path', { d: 'M1.4 1.4L4.6 4.6', class: 'rt-lens-glass' }, g);
+      els.lenses[key] = g;
+      const open = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        toggleInspector(key);
+      };
+      g.addEventListener('click', open);
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+      return g;
+    }
 
     // A box for one actor. Rows hold the name and a tag, the status and the mailbox, and for sessions the latest step.
     function card(parent, box, opts) {
@@ -1322,7 +1475,8 @@
       el('rect', { x: 0, y: -10.5, width: 26, height: 14, rx: 3, class: 'rt-badge-box' }, c.badge);
       c.badgeText = text(c.badge, 13, 0, 'rt-badge-text', '', { 'text-anchor': 'middle' });
       const modelRows = opts.rows === 'model';
-      c.tag = text(g, modelRows ? 13 : box.w - 11, modelRows ? 37 : 20.5, opts.tagClass || 'rt-tag', opts.tag || '',
+      // The tag sits left of the magnifier in the top right corner.
+      c.tag = text(g, modelRows ? 13 : box.w - 28, modelRows ? 37 : 20.5, opts.tagClass || 'rt-tag', opts.tag || '',
         modelRows ? {} : { 'text-anchor': 'end' });
       c.status = text(g, 13, modelRows ? 54 : 38, 'rt-status');
       const slotY = modelRows ? 61.5 : 32;
@@ -1334,6 +1488,10 @@
       if (opts.rows === 'session') c.last = text(g, 13, 55, 'rt-last');
       const barY = opts.rows === 'session' ? 63 : box.h - 3;
       c.bar = el('rect', { x: 0, y: barY, width: 0, height: 3, class: 'rt-bar', 'clip-path': `url(#${c.clip})` }, g);
+      if (opts.key) {
+        traceable(g, opts.key);
+        lens(g, box.w - 14, 16, opts.key, opts.label);
+      }
       return c;
     }
     function supervisorBox(parent, box, path, label, opts = {}) {
@@ -1345,15 +1503,23 @@
       text(g, box.x + 13, box.y + 22, 'rt-col-name', label);
       s.desc = text(g, box.x + box.w - 13, box.y + 22, 'rt-col-desc', '', { 'text-anchor': 'end' });
       if (opts.empty) s.empty = text(g, box.x + box.w / 2, box.y + opts.emptyY, 'rt-empty', opts.empty, { 'text-anchor': 'middle' });
+      traceable(g, path);
+      lens(g, box.x + 13 + textWidth(label, `700 13px ${MONO}`) + 15, box.y + 17.5, path, path);
       return s;
     }
-    function infoBox(parent, box, cls, title, tag, lines) {
+    // A store or an outside system. Its magnifier follows the title, or sits in the bottom right corner of a narrow box.
+    function infoBox(parent, box, cls, title, tag, lines, key, label) {
       const g = el('g', {}, parent);
       el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, rx: RADIUS.card, class: cls }, g);
       text(g, box.x + 13, box.y + 21, 'rt-box-title', title);
       if (tag) text(g, box.x + box.w - 12, box.y + 21, 'rt-tag', tag, { 'text-anchor': 'end' });
       const rows = [];
       for (let i = 0; i < lines; i++) rows.push(text(g, box.x + 13, box.y + 40 + i * 16, 'rt-line'));
+      traceable(g, key);
+      if (label) {
+        if (box.w < 200) lens(g, box.x + box.w - 15, box.y + box.h - 15, key, label);
+        else lens(g, box.x + 13 + textWidth(title, `700 13px ${SANS}`) + 15, box.y + 16.5, key, label);
+      }
       return { g, rows, rect: g.firstChild };
     }
 
@@ -1361,12 +1527,17 @@
       svg.textContent = '';
       defs = el('defs', {}, svg);
       clips = 0;
+      els.nodes = {};
+      els.lenses = {};
+      focusSig = '';
       const back = el('g', {}, svg);
-      const wires = el('g', {}, svg);
+      const wires = el('g', { class: 'rt-wires' }, svg);
+      els.heat = el('g', { class: 'rt-heat' }, svg);      // routes warmed by recent messages
+      els.trace = el('g', { class: 'rt-traces' }, svg);   // routes of the traced box
       const front = el('g', {}, svg);
 
       // the ticket and the actor kernel
-      els.ticket = infoBox(back, GEO.ticket, 'rt-outside', 'Ticket', '', 0);
+      els.ticket = infoBox(back, GEO.ticket, 'rt-outside', 'Ticket', '', 0, 'ticket');
       els.ticket.state = text(els.ticket.g, GEO.ticket.x + GEO.ticket.w - 12, GEO.ticket.y + 21, 'rt-tag', '', { 'text-anchor': 'end' });
       els.ticket.line = text(els.ticket.g, GEO.ticket.x + 13, GEO.ticket.y + 38, 'rt-line');
       const k = GEO.kernel;
@@ -1375,12 +1546,12 @@
       text(back, k.x + k.w - 14, k.y + 23, 'rt-tag', 'mailboxes, supervision and addresses', { 'text-anchor': 'end' });
 
       // durable state and the world outside the process
-      els.journal = infoBox(back, GEO.journal, 'rt-store', 'Journal', 'events per task, append and replay', 3);
-      els.ledger = infoBox(back, GEO.ledger, 'rt-store', 'Effect ledger', 'a key per side effect', 3);
-      els.providers = infoBox(back, GEO.providers, 'rt-outside', 'Model providers', 'Claude, OpenAI, Ollama', 2);
-      els.workspace = infoBox(back, GEO.workspace, 'rt-outside', 'Workspace', 'the repository to fix', 2);
-      els.staging = infoBox(back, GEO.staging, 'rt-outside', 'Staging', 'dedupes by key', 2);
-      els.tracker = infoBox(back, GEO.tracker, 'rt-outside', 'Tracker', 'keeps duplicates', 2);
+      els.journal = infoBox(back, GEO.journal, 'rt-store', 'Journal', 'events per task, append and replay', 3, 'journal', 'the journal');
+      els.ledger = infoBox(back, GEO.ledger, 'rt-store', 'Effect ledger', 'a key per side effect', 3, 'ledger', 'the effect ledger');
+      els.providers = infoBox(back, GEO.providers, 'rt-outside', 'Model providers', 'Claude, OpenAI, Ollama', 2, 'providers', 'the model providers');
+      els.workspace = infoBox(back, GEO.workspace, 'rt-outside', 'Workspace', 'the repository to fix', 2, 'workspace', 'the workspace');
+      els.staging = infoBox(back, GEO.staging, 'rt-outside', 'Staging', 'dedupes by key', 2, 'staging', 'staging');
+      els.tracker = infoBox(back, GEO.tracker, 'rt-outside', 'Tracker', 'keeps duplicates', 2, 'tracker', 'the tracker');
 
       // supervisors
       els.sup = {
@@ -1417,21 +1588,76 @@
 
       // actors, in the order the Tab key reaches them
       els.cards = {
-        '/models/small': card(front, GEO.small, { name: 'small', tag: 'titles', group: 'models', rows: 'model', crash: '/models/small', label: '/models/small' }),
-        '/models/main': card(front, GEO.main, { name: 'main', tag: 'coder and reviewer', group: 'models', rows: 'model', crash: '/models/main', label: '/models/main' }),
+        '/models/small': card(front, GEO.small, { name: 'small', tag: 'titles', group: 'models', rows: 'model', crash: '/models/small', label: '/models/small', key: '/models/small' }),
+        '/models/main': card(front, GEO.main, { name: 'main', tag: 'coder and reviewer', group: 'models', rows: 'model', crash: '/models/main', label: '/models/main', key: '/models/main' }),
       };
-      els.task = card(front, GEO.task, { name: 'TICKET-42', tag: 'agent session, the coder', group: 'sessions', rows: 'session', crash: '/sessions/TICKET-42', label: 'the TICKET-42 session' });
+      els.task = card(front, GEO.task, { name: 'TICKET-42', tag: 'agent session, the coder', group: 'sessions', rows: 'session', crash: TASK, label: 'the TICKET-42 session', key: TASK });
       els.taskInner = el('rect', { x: 0, y: 66, width: GEO.task.w, height: GEO.task.h - 66, class: 'rt-session-body',
         'clip-path': `url(#${els.task.clip})` }, els.task.g);
       els.task.g.insertBefore(els.taskInner, els.task.rect.nextSibling);
       els.sup.subagents = supervisorBox(front, GEO.subagents, '/sessions/TICKET-42/subagents', 'subagents',
         { crash: true, inner: true, empty: 'no sub-agent running', emptyY: 62 });
-      els.reviewer = card(front, GEO.reviewer, { name: 'reviewer', tag: 'temporary', group: 'sessions', rows: 'session', crash: 'reviewer', label: 'the reviewer sub-agent' });
+      els.reviewer = card(front, GEO.reviewer, { name: 'reviewer', tag: 'temporary', group: 'sessions', rows: 'session', crash: 'reviewer', label: 'the reviewer sub-agent', key: REVIEWER });
       TOOLS.forEach((tool, i) => {
         els.cards[`/tools/${tool.name}`] = card(front, toolBox(i), { name: tool.name, tag: tool.effect, tagClass: `rt-tag rt-eff-${tool.effect}`,
-          group: 'tools', rows: 'tool', crash: `/tools/${tool.name}`, label: `/tools/${tool.name}` });
+          group: 'tools', rows: 'tool', crash: `/tools/${tool.name}`, label: `/tools/${tool.name}`, key: `/tools/${tool.name}` });
       });
       els.dyn = el('g', { class: 'rt-dyn' }, svg);
+      applyFocus();
+    }
+
+    // ----- tracing a box, and the tour's highlights -----
+
+    // The boxes to light, and the routes to draw, for the traced or inspected box or else for the tour's step.
+    function focusSets() {
+      const key = hoverKey || inspectKey;
+      if (key) {
+        const sup = new Set();
+        const lit = new Set();
+        for (let p = PARENT[key]; p; p = PARENT[p]) sup.add(p);
+        for (const child of Object.keys(PARENT)) if (descends(child, key)) lit.add(child);
+        const links = LINKS.filter(([a, b]) => a === key || b === key);
+        for (const [a, b] of links) lit.add(a === key ? b : a);
+        return { self: key, sup, lit, links, tour: new Set() };
+      }
+      const step = tour.active && !tour.waiting ? TOUR[tour.index] : null;
+      if (step) {
+        const keys = new Set(step.keys);
+        return { self: null, sup: new Set(), lit: keys, links: LINKS.filter(([a, b]) => keys.has(a) && keys.has(b)), tour: keys };
+      }
+      return null;
+    }
+    const onScreen = (key) => !els.nodes[key] || els.nodes[key].style.display !== 'none';
+    function applyFocus() {
+      const f = focusSets();
+      if (f) f.links = f.links.filter(([a, b]) => onScreen(a) && onScreen(b));
+      const sig = f ? `${f.self}|${[...f.sup]}|${[...f.lit]}|${[...f.tour]}|${f.links.join(';')}` : '';
+      if (sig === focusSig) return;
+      focusSig = sig;
+      svg.classList.toggle('rt-focus', !!f);
+      for (const [key, g] of Object.entries(els.nodes)) {
+        g.classList.toggle('rt-lit-self', !!f && f.self === key);
+        g.classList.toggle('rt-lit-sup', !!f && f.sup.has(key));
+        g.classList.toggle('rt-lit', !!f && f.lit.has(key));
+        g.classList.toggle('rt-tour-lit', !!f && f.tour.has(key));
+      }
+      for (const [key, g] of Object.entries(els.lenses)) g.classList.toggle('rt-open', key === inspectKey);
+      els.trace.textContent = '';
+      if (f) for (const [a, b] of f.links) {
+        const route = routeFor(a, b);
+        if (route) el('path', { d: pathD(route), class: 'rt-trace' }, els.trace);
+      }
+      renderHint();
+    }
+    function setHover(key) {
+      hoverKey = key;
+      applyFocus();
+    }
+    function renderHint() {
+      const key = hoverKey || inspectKey;
+      const d = key && DESC[key];
+      if (d) els.hint.textContent = `${d[1]} Chapter ${d[0]}, ${CHAPTERS[d[0]]}.`;
+      else els.hint.textContent = 'Hover an actor to trace its supervisor and the actors it messages. Its magnifier opens it up, and a click crashes it.';
     }
 
     // ----- drawing each frame -----
@@ -1631,10 +1857,43 @@
         const half = 6 + age / 70;
         el('rect', { x: x - half, y: y - half, width: half * 2, height: half * 2, class: `rt-ghost rt-ghost-${g.cls}`, opacity: String(Math.max(0, 1 - age / 1000)) }, dyn);
       }
+      // Each route warms as messages travel it, in the color of the latest one, and cools over about a second and a half
+      // of simulated time. A reply runs back along its request's wire, so both directions warm the same band.
+      const cool = Math.exp(-Math.max(0, now - heatAt) / 1400);
+      heatAt = now;
+      for (const h of heat.values()) h.level *= cool;
+      let newest = heatUpTo;
+      for (const f of rt.flights) {
+        if (!f.points || f.id <= heatUpTo) continue;
+        newest = Math.max(newest, f.id);
+        const there = f.points.map((p) => p.join(',')).join(' ');
+        const back = f.points.slice().reverse().map((p) => p.join(',')).join(' ');
+        const key = there < back ? there : back;
+        const h = heat.get(key) || { points: f.points, level: 0 };
+        h.level = Math.min(4, h.level + 1);
+        h.cls = f.cls;
+        heat.set(key, h);
+      }
+      heatUpTo = newest;
+      els.heat.textContent = '';
+      for (const [key, h] of heat) {
+        if (h.level < 0.04) {
+          heat.delete(key);
+          continue;
+        }
+        el('path', { d: pathD(h.points), class: `rt-band rt-heat-${h.cls}`, 'stroke-width': (3 + Math.min(1, h.level / 3) * 6).toFixed(1),
+          opacity: Math.min(0.5, 0.1 + h.level * 0.14).toFixed(2) }, els.heat);
+      }
+      const shown = [];
       for (const f of rt.flights) {
         if (!f.points) continue;
         let u = Math.min(1, (now - f.t0) / Math.max(1, f.t1 - f.t0));
         if (f.lostAt) u = Math.min(u, f.lostAt);
+        shown.push([f, u]);
+        const tail = reduceMotion ? null : slicePath(f.points, u - 0.2, u);
+        if (tail) el('path', { d: pathD(tail), class: `rt-tail rt-heat-${f.cls}` }, dyn);
+      }
+      for (const [f, u] of shown) {
         const [x, y] = pointAt(f.points, u);
         const env = el('g', { transform: `translate(${(x - 8).toFixed(1)} ${(y - 5.5).toFixed(1)})` }, dyn);
         el('rect', { width: 16, height: 11, class: `rt-env rt-env-${f.cls}` }, env);
@@ -1662,6 +1921,355 @@
       set(els.ack, 'aria-pressed', String(rt.staging.loseNextAck || rt.tracker.loseNextAck));
       set(els.overload, 'aria-pressed', String(rt.providers.main.failNext > 0));
       renderFeeds();
+      watchTour();
+      renderInspector();
+      applyFocus();
+    }
+
+    // ----- looking inside a box -----
+
+    const row = (label, value) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`;
+    const rows = (...pairs) => `<dl>${pairs.filter(Boolean).map(([l, v]) => row(l, v)).join('')}</dl>`;
+    const note = (text) => `<p class="rt-insp-note">${esc(text)}</p>`;
+    const list = (label, items, empty) => `<p class="rt-insp-label">${esc(label)}</p>`
+      + (items.length ? `<ol class="rt-insp-list">${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ol>` : note(empty));
+    function actorRows(cell) {
+      if (!cell) return [['Actor', 'not running']];
+      const state = cellState(cell);
+      return [
+        ['Actor', `${state === 'busy' ? `handling ${cell.current.msg.type}` : state}, incarnation ${cell.incarnation}`],
+        ['Restarts', String(cell.restarts)],
+        ['Mailbox', cell.mailbox.length ? cell.mailbox.map((env) => env.msg.type).join(', ') : 'empty'],
+      ];
+    }
+    function journalLine(e) {
+      const p = e.payload;
+      if (e.kind === 'task') return `task, “${p.text.split('\n').pop().slice(0, 56)}”`;
+      if (e.kind === 'model_reply') {
+        return p.tool_calls && p.tool_calls.length ? `model reply, call ${p.tool_calls.map((c) => c.name).join(' and ')}` : `model reply, “${(p.text || '').slice(0, 48)}”`;
+      }
+      if (e.kind === 'tool_result') return `tool result${p.is_error ? ', an error' : ''}, ${(p.content || '').trim().split('\n')[0].slice(0, 48)}`;
+      if (e.kind === 'final') return `final, ${p.status}`;
+      return e.kind;
+    }
+    function supervisorRows(cell) {
+      if (!cell) return [['Supervisor', 'not running']];
+      const strategy = cell.actor && cell.actor.supervision;
+      const within = strategy ? strategy.within : 0;
+      const used = strategy ? cell.restartTimes.filter((t) => rt.now - t <= within).length : 0;
+      const up = cell.parent && cell.parent.path !== '/' ? cell.parent.path : 'the root';
+      return [
+        ['Strategy', 'one_for_one, each child restarted on its own'],
+        strategy && ['Restart limit', `${strategy.max} in ${within / 1000} s. One more crashes ${cell.path} itself, and ${up} handles that.`],
+        strategy && ['Used now', `${used} of ${strategy.max}`],
+        ...actorRows(cell).filter(([l]) => l !== 'Mailbox'),
+      ];
+    }
+    function childLines(cell) {
+      return cell ? [...cell.children.values()].map((c) => `${c.name}, ${cellState(c)}${c.restarts ? `, restarted ${c.restarts}×` : ''}`) : [];
+    }
+    // What a box's panel shows, read from the simulation on every frame.
+    function inspect(key) {
+      const now = rt.now;
+      if (key === TASK || key === REVIEWER) {
+        const cell = key === TASK ? rt.cells.get(TASK) : rt.lastReviewer && rt.lastReviewer.status !== 'stopped' ? rt.lastReviewer : null;
+        const a = cell && cell.actor;
+        const taskId = key === TASK ? rt.taskId : rt.lastReviewer && rt.lastReviewer.actor ? rt.lastReviewer.actor.taskId : null;
+        const events = (taskId && rt.journal.get(taskId)) || [];
+        const kind = key === TASK ? 'agent session, the coder' : 'sub-agent session, temporary';
+        if (!cell && !events.length) return { kind, title: key === TASK ? 'TICKET-42' : 'reviewer', chapter: key === TASK ? 10 : 14,
+          body: note(key === TASK ? 'No session yet. Run the ticket to start TICKET-42.' : 'No reviewer is running. The coder starts one when it asks for a review.') };
+        const replayed = key === TASK && now - rt.replayedAt < 6000;
+        return {
+          kind, title: cell ? cell.name : 'TICKET-42', chapter: 10,
+          body: rows(...actorRows(cell), a && ['Task', `${a.status}, step ${a.step} of at most ${a.spec.maxSteps}`],
+            a && a.inFlight && ['Waiting on', a.inFlight === 'model' ? 'the model' : [...new Set(a.running)].join(' and ')])
+            + list(`Journal, ${events.length} events${replayed ? `, ${rt.replayedCount} just replayed` : ''}`,
+              events.slice(-12).map(journalLine), 'empty')
+            + note('After a crash the new incarnation rebuilds this state from the journal, so replaying a step does not call the model again.'),
+        };
+      }
+      if (key === '/models/main' || key === '/models/small') {
+        const name = key.slice(8);
+        const cell = rt.cells.get(key);
+        const a = cell && cell.actor;
+        const p = rt.providers[name];
+        return {
+          kind: 'model actor', title: key, chapter: 5,
+          body: rows(...actorRows(cell), ['Calls in flight', `${a ? a.inFlight : 0} of ${CONCURRENCY[name]}`],
+            ['Waiting for a slot', String(a ? a.waiting.length : 0)],
+            a && a.retryUntil > now && ['Retrying', `in ${((a.retryUntil - now) / 1000).toFixed(2)} s`],
+            ['Provider', `${p.name}${p.failNext ? `, overloaded for its next ${p.failNext} calls` : ''}`])
+            + note('Each Complete is handled in the background, so the mailbox keeps moving while the provider works. A failed call is retried twice with a growing backoff before the error goes back to the session.'),
+        };
+      }
+      if (key.startsWith('/tools/')) {
+        const tool = TOOLS[TOOL_INDEX[key.slice(7)]];
+        const cell = rt.cells.get(key);
+        const a = cell && cell.actor;
+        const record = tool.service && rt.effects.get(`${rt.taskId}/${tool.name}`);
+        return {
+          kind: `tool actor, ${tool.effect}`, title: key, chapter: tool.service ? 11 : 6,
+          body: rows(...actorRows(cell), ['Calls', String(a ? a.calls : 0)], ['Now', (a && a.phase) || 'idle'],
+            tool.service && ['Ledger key', `${rt.taskId}/${tool.name}, ${record ? record.status : 'not used yet'}`])
+            + note(EFFECT[tool.effect]),
+        };
+      }
+      if (key === '/models' || key === '/tools' || key === '/sessions') {
+        const cell = rt.cells.get(key);
+        return { kind: 'supervisor', title: key, chapter: 8, body: rows(...supervisorRows(cell)) + list('Children', childLines(cell), 'none') };
+      }
+      if (key === SUBAGENTS) {
+        const cell = rt.cells.get(SUBAGENTS);
+        return {
+          kind: 'dynamic supervisor', title: 'subagents', chapter: 8,
+          body: (cell ? rows(['Children', `${childCount(cell)} of ${cell.actor.max} at most`], ...supervisorRows(cell)) : note('Not running. It starts again with TICKET-42.'))
+            + list('Children', childLines(cell), 'none')
+            + note('Sub-agents start as temporary children, so a crashed reviewer is stopped, not restarted.'),
+        };
+      }
+      if (key === 'journal') {
+        const tasks = [...rt.journal.entries()];
+        return {
+          kind: 'durable state', title: 'Journal', chapter: 10,
+          body: (tasks.length ? tasks.map(([id, events]) => list(`${id}, ${events.length} events`, events.slice(-10).map(journalLine), 'empty')).join('') : note('Empty. The session appends its first event when it gets the ticket.'))
+            + note('Events are only appended. A restarted session replays them in order to rebuild its state.'),
+        };
+      }
+      if (key === 'ledger') {
+        const entries = [...rt.effects.entries()];
+        return {
+          kind: 'durable state', title: 'Effect ledger', chapter: 11,
+          body: list('Keys', entries.map(([k, r]) => `${k}, ${r.status}${r.result ? `, ${r.result}` : ''}`), 'No keys yet.')
+            + note('A side effect runs once per key. When the outcome is unknown, the ledger asks the service whether the key is there before it tries again.'),
+        };
+      }
+      if (key === 'providers') {
+        return {
+          kind: 'outside the process', title: 'Model providers', chapter: 5,
+          body: rows(...['main', 'small'].map((n) => [rt.providers[n].name, `${rt.providers[n].busy} calls in progress${rt.providers[n].failNext ? `, overloaded for ${rt.providers[n].failNext} more` : ''}`])),
+        };
+      }
+      if (key === 'workspace') {
+        const ws = rt.workspace;
+        return {
+          kind: 'outside the process', title: 'Workspace', chapter: 6,
+          body: rows(['Tests', ws.tests === 'pass' ? 'pass' : ws.tests === 'fail' ? 'fail' : 'not run yet'])
+            + `<p class="rt-insp-label">auth.py</p><pre>${esc(ws.files['auth.py'] || '')}</pre>`,
+        };
+      }
+      if (key === 'staging') {
+        const s = rt.staging;
+        return {
+          kind: 'outside the process', title: 'Staging', chapter: 11,
+          body: rows(['Running', s.version], ['History', s.history.join(', then ')], ['Deployments', String(s.history.length - 1)],
+            s.loseNextAck && ['Next acknowledgment', 'will be lost'])
+            + note('Staging remembers the key of each deployment, so asking it again with the same key changes nothing.'),
+        };
+      }
+      if (key === 'tracker') {
+        const t = rt.tracker;
+        return {
+          kind: 'outside the process', title: 'Tracker', chapter: 11,
+          body: list('Comments', t.comments.map((c) => `${c.ticket}, ${c.text}`), 'No comments yet.')
+            + rows(t.loseNextAck && ['Next acknowledgment', 'will be lost'])
+            + note('The tracker keeps duplicate comments, so only the effect ledger stops a retry from posting twice.'),
+        };
+      }
+      return null;
+    }
+    function toggleInspector(key) {
+      inspectKey = inspectKey === key ? null : key;
+      inspHtml = '';
+      els.insp.hidden = !inspectKey;
+      applyFocus();
+      renderInspector();
+    }
+    function renderInspector() {
+      if (!inspectKey) return;
+      const info = inspect(inspectKey);
+      if (!info) return;
+      const html = `${info.kind}|${info.title}|${info.body}|${info.chapter}`;
+      if (html !== inspHtml) {
+        inspHtml = html;
+        els.inspKind.textContent = info.kind;
+        els.inspTitle.textContent = info.title;
+        els.inspBody.innerHTML = info.body;
+        els.inspChapter.innerHTML = `More in ${chapterLink(info.chapter)}.`;
+      }
+      // Beside its box, on whichever side has room, and inside the diagram.
+      const box = boxOf(inspectKey === REVIEWER ? REVIEWER_ROUTE : inspectKey);
+      const scale = svg.clientWidth / 1200;
+      const pw = els.insp.offsetWidth;
+      const ph = els.insp.offsetHeight;
+      let left = (box.x + box.w) * scale + 14;
+      if (left + pw > svg.clientWidth - 8) left = box.x * scale - pw - 14;
+      left = Math.max(8, Math.min(left, svg.clientWidth - pw - 8));
+      const top = Math.max(8, Math.min(box.y * scale, svg.clientHeight - ph - 8));
+      set(els.insp, 'style', `left:${Math.round(left)}px;top:${Math.round(top)}px`);
+    }
+
+    // ----- the guided tour -----
+
+    // Steps with a trigger wait for that event in the run, then hold the simulation so the step can be read.
+    const tour = { active: false, index: 0, waiting: false, seen: 0, faults: false, crashed: false };
+    const coder = (e) => e.data && e.data.agent === 'coder';
+    const TOUR = [
+      { chapter: 2, keys: ['/models', '/sessions', '/tools'], title: 'The runtime as actors',
+        body: () => 'Each box with a mailbox is an actor. It handles one message at a time, and the box around it is the supervisor that restarts it when it crashes. Hover any actor to trace its supervisor and the actors it messages.',
+        primary: 'Start' },
+      { chapter: 11, keys: ['providers', 'staging', 'tracker'], title: 'Set two faults first',
+        body: () => 'Overload the main model for its next two calls, and make staging and the tracker lose their next acknowledgment. The run should still end with one deployment and one comment.',
+        primary: 'Set both faults', act: () => { rt.overload(true); rt.loseNextAck(true); tour.faults = true; },
+        secondary: 'Skip the faults' },
+      { chapter: 4, keys: ['ticket', '/sessions', TASK], title: 'Hand over the ticket',
+        body: () => 'Run the ticket. It travels as a RunTask message to /sessions, which starts TICKET-42, the agent session. The session journals the task before it does anything else.',
+        primary: 'Run the ticket', act: () => runTicket() },
+      { chapter: 5, keys: [TASK, '/models/main', 'providers'],
+        when: (e) => (tour.faults ? e.kind === 'model_retry' : e.kind === 'model_reply' && coder(e)),
+        teaser: 'Watch the request travel to /models/main and on to the provider.',
+        title: () => (tour.faults ? 'The model is overloaded' : 'The model answers'),
+        body: () => (tour.faults
+          ? 'The provider failed the call, so the error came back as a red envelope. The model actor retries with a growing backoff in the background, while the session simply waits for its reply.'
+          : 'TICKET-42 asked /models/main for its next step with a Complete message, and the reply came back. The model actor makes the call in the background, so its mailbox keeps moving while the provider works.') },
+      { chapter: 6, keys: [TASK, '/tools/read_file', 'workspace'],
+        when: (e) => e.kind === 'message' && e.data.role === 'tool_call' && coder(e),
+        teaser: 'The tour goes on when the model asks for a tool.',
+        title: 'Tools are actors too',
+        body: () => 'The model asked to read auth.py and its test. Each tool runs in its own actor under /tools, so a hanging or crashing tool does not take the session down. read_file is pure, so a retry is always safe. Try the magnifier on a tool.' },
+      { chapter: 10, keys: [TASK, 'journal'],
+        when: (e) => e.kind === 'model_reply' && coder(e) && e.data.step >= 1,
+        teaser: 'Next, the journal fills as the session works.',
+        title: 'Every step goes to the journal',
+        body: () => `Before the session moves on, it appends each model reply and tool result to the journal, which now holds ${(rt.journal.get(rt.taskId) || []).length} events. That log, not the session's memory, is the record of what happened.`,
+        secondary: 'Look inside the journal', secondaryAct: () => { if (inspectKey !== 'journal') toggleInspector('journal'); } },
+      { chapter: 8, keys: [TASK, '/sessions'],
+        when: (e) => e.kind === 'model_call' && coder(e) && e.data.step >= 2,
+        teaser: 'The tour stops again while the session waits on the model.',
+        title: 'Crash the session',
+        body: () => 'TICKET-42 is waiting for the model to answer step 2. Crash it now. Its supervisor, /sessions, starts a new incarnation, and the reply to the old one is dropped.',
+        primary: 'Crash TICKET-42', act: () => { tour.crashed = rt.crash(TASK, 'crashed from the tour'); },
+        secondary: 'Skip the crash' },
+      { chapter: 10, keys: [TASK, 'journal', '/sessions'], skip: () => !tour.crashed, after: 6,
+        when: (e) => e.kind === 'resumed' && e.path === TASK,
+        teaser: '/sessions is restarting TICKET-42.',
+        title: 'Replayed, not repeated',
+        body: () => `The new incarnation read ${rt.replayedCount} journal events and carried on after step ${(rt.cells.get(TASK) && rt.cells.get(TASK).actor.step) || 0}, without asking the model for those steps again. The Steps replayed counter shows them.` },
+      { chapter: 8, keys: [TASK, SUBAGENTS, REVIEWER],
+        when: (e) => e.kind === 'task_started' && e.path.includes('/subagents/'),
+        teaser: 'The tour goes on when the coder asks for a review.',
+        title: 'A sub-agent reviews the change',
+        body: () => 'The coder asked for a review, so the dynamic supervisor inside the session started a reviewer. It allows two at most. The reviewer is temporary, so a crash stops it instead of restarting it, and the coder gets an error back to handle.' },
+      { chapter: 11, keys: ['/tools/deploy_to_staging', 'ledger', 'staging'],
+        when: (e) => (tour.faults ? e.kind === 'effect_unknown' : e.kind === 'effect_confirmed'),
+        teaser: 'Next comes the deployment, through the effect ledger.',
+        title: () => (tour.faults ? 'A lost acknowledgment' : 'One key per side effect'),
+        body: () => (tour.faults
+          ? 'Staging deployed, but its acknowledgment was lost on the way back. Instead of deploying again, the effect ledger looks up the key TICKET-42/deploy_to_staging and finds the deployment there.'
+          : 'deploy_to_staging is compensable, so it runs through the effect ledger under the key TICKET-42/deploy_to_staging. A retry, or a replay after a crash, finds the key confirmed and does not deploy again.') },
+      { chapter: 9, keys: ['ledger', 'staging', 'tracker'],
+        when: (e) => e.kind === 'task_finished' && e.path === TASK,
+        teaser: 'The tour ends when TICKET-42 is done.',
+        title: 'One deployment, one comment',
+        body: () => {
+          const deploys = rt.staging.history.length - 1;
+          const comments = rt.tracker.comments.length;
+          const s = rt.stats;
+          return `TICKET-42 is done after ${plural(s.restarts, 'restart', 'restarts')}, ${plural(s.retries, 'model retry', 'model retries')} and ${plural(s.found, 'effect', 'effects')} found by key. Staging shows ${plural(deploys, 'deployment', 'deployments')} and the tracker ${plural(comments, 'comment', 'comments')}. Reset to run it again your own way.`;
+        },
+        primary: 'Finish the tour', act: () => endTour() },
+    ];
+    const valueOf = (v) => (typeof v === 'function' ? v() : v);
+    function startTour() {
+      if (rt.submitted) reset();
+      Object.assign(tour, { active: true, index: 0, waiting: false, seen: rt.events.length, faults: false, crashed: false });
+      renderTour();
+    }
+    function endTour() {
+      tour.active = false;
+      paused = false;
+      renderTour();
+    }
+    // Moves to the next step that applies, waiting for its trigger if it has one.
+    function nextStep() {
+      paused = false;
+      if (inspectKey) toggleInspector(inspectKey);
+      let i = tour.index + 1;
+      while (i < TOUR.length && TOUR[i].skip && TOUR[i].skip()) i++;
+      if (i >= TOUR.length) return endTour();
+      tour.index = i;
+      tour.waiting = !!TOUR[i].when;
+      renderTour();
+    }
+    function watchTour() {
+      if (!tour.active || !tour.waiting) return;
+      const step = TOUR[tour.index];
+      for (; tour.seen < rt.events.length; tour.seen++) {
+        if (step.when(rt.events[tour.seen])) {
+          tour.seen++;
+          tour.waiting = false;
+          paused = true;
+          renderTour();
+          return;
+        }
+      }
+    }
+    function renderTour() {
+      els.tour.hidden = !tour.active;
+      els.tourPaused.hidden = !paused;
+      showLauncher();
+      if (tour.active) {
+        const step = TOUR[tour.index];
+        // A step that may be skipped counts until the step that decides it has passed.
+        const skipped = (s) => s.skip && tour.index > s.after && s.skip();
+        const steps = TOUR.filter((s) => !skipped(s));
+        const number = TOUR.slice(0, tour.index + 1).filter((s) => !skipped(s)).length;
+        els.tourCount.textContent = tour.waiting ? `Next, step ${number} of ${steps.length}` : `Step ${number} of ${steps.length}`;
+        els.tourDots.innerHTML = steps.map((s, i) => `<li class="${i + 1 < number ? 'rt-done' : i + 1 === number ? 'rt-now' : ''}"></li>`).join('');
+        els.tourChapter.textContent = `Chapter ${step.chapter}, ${CHAPTERS[step.chapter]}`;
+        els.tourChapter.href = `#chapter-${step.chapter}`;
+        els.tourTitle.textContent = tour.waiting ? 'Watching the run' : valueOf(step.title);
+        els.tourBody.textContent = tour.waiting ? step.teaser : valueOf(step.body);
+        els.tourPrimary.hidden = tour.waiting;
+        els.tourPrimary.textContent = step.primary || 'Continue';
+        els.tourSecondary.hidden = tour.waiting || !step.secondary;
+        els.tourSecondary.textContent = step.secondary || '';
+        els.tour.classList.toggle('rt-tour-waiting', tour.waiting);
+      }
+      applyFocus();
+      if (tour.active && !tour.waiting) {
+        revealStage();
+        els.tourPrimary.focus({ preventScroll: true });
+      }
+      placeTour();
+    }
+    // Brings the diagram into view for a step that lights part of it.
+    function revealStage() {
+      const r = els.stage.getBoundingClientRect();
+      if (r.bottom < 120 || r.top > innerHeight - 120) els.stage.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+    // The card moves to the bottom left corner when it would cover a box the step lights.
+    function placeTour() {
+      if (!tour.active) return;
+      els.tour.classList.remove('rt-tour-left');
+      if (tour.waiting || innerWidth < 760) return;
+      const card = els.tour.getBoundingClientRect();
+      const covers = TOUR[tour.index].keys.some((key) => {
+        const g = els.nodes[key];
+        if (!g || g.style.display === 'none') return false;
+        const r = g.getBoundingClientRect();
+        return r.right > card.left && r.left < card.right && r.bottom > card.top && r.top < card.bottom;
+      });
+      els.tour.classList.toggle('rt-tour-left', covers);
+    }
+    // The tour's button shows while the demo is on screen and no tour runs.
+    let demoInView = false;
+    function showLauncher() {
+      els.tourStart.hidden = tour.active || !demoInView;
+    }
+    function runTicket() {
+      els.bottom.hidden = false;
+      if (!rt.submit()) rt.resume();
     }
 
     // ----- the conversation and the runtime events, as in the console -----
@@ -1722,18 +2330,25 @@
       rt = createRuntime({ hop, seed: 7 });
       seen = 0;
       supLines = [];
+      heat = new Map();
+      heatUpTo = 0;
+      heatAt = 0;
+      inspHtml = '';
+      tour.active = false;
+      paused = false;
       els.convo.textContent = '';
       els.log.textContent = '';
       els.announce.textContent = '';
       build();
       rt.note('Models are scripted-main and scripted-small. Run the ticket, and click an actor to crash it.');
+      renderTour();
       render();
     }
 
     function frame(ts) {
       const dt = last ? Math.min(100, ts - last) : 16;
       last = ts;
-      if (speed > 0) rt.advance(dt * speed);
+      if (speed > 0 && !paused) rt.advance(dt * speed);
       render();
       requestAnimationFrame(frame);
     }
@@ -1747,9 +2362,46 @@
     els.overload = section.querySelector('[data-rt="overload"]');
     els.stats = {};
     section.querySelectorAll('[data-stat]').forEach((node) => { els.stats[node.dataset.stat] = node; });
-    els.run.addEventListener('click', () => {
-      els.bottom.hidden = false;
-      if (!rt.submit()) rt.resume();
+    const pick = (name) => section.querySelector(`[data-rt="${name}"]`);
+    Object.assign(els, {
+      hint: pick('hint'), tour: pick('tour'), tourStart: pick('tour-start'), tourCount: pick('tour-count'), tourChapter: pick('tour-chapter'),
+      tourDots: pick('tour-dots'), tourMin: pick('tour-min'), stage: section.querySelector('.rt-stage'),
+      tourPaused: pick('tour-paused'), tourTitle: pick('tour-title'), tourBody: pick('tour-body'), tourPrimary: pick('tour-primary'),
+      tourSecondary: pick('tour-secondary'), insp: pick('inspector'), inspKind: pick('insp-kind'), inspTitle: pick('insp-title'),
+      inspBody: pick('insp-body'), inspChapter: pick('insp-chapter'),
+    });
+    els.run.addEventListener('click', runTicket);
+    els.tourStart.addEventListener('click', startTour);
+    pick('tour-exit').addEventListener('click', endTour);
+    els.tourMin.addEventListener('click', () => {
+      const folded = els.tour.classList.toggle('rt-tour-folded');
+      els.tourMin.setAttribute('aria-expanded', String(!folded));
+      els.tourMin.setAttribute('aria-label', folded ? 'Unfold the tour' : 'Fold the tour');
+      placeTour();
+    });
+    new IntersectionObserver(([entry]) => {
+      demoInView = entry.isIntersecting;
+      showLauncher();
+    }, { rootMargin: '-15% 0px -15% 0px' }).observe(section);
+    let placing = false;
+    addEventListener('scroll', () => {
+      if (placing) return;
+      placing = true;
+      requestAnimationFrame(() => { placing = false; placeTour(); });
+    }, { passive: true });
+    els.tourPrimary.addEventListener('click', () => {
+      const step = TOUR[tour.index];
+      if (step.act) step.act();
+      if (tour.active) nextStep();
+    });
+    els.tourSecondary.addEventListener('click', () => {
+      const step = TOUR[tour.index];
+      if (step.secondaryAct) step.secondaryAct();
+      else nextStep();
+    });
+    pick('insp-close').addEventListener('click', () => toggleInspector(inspectKey));
+    section.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && inspectKey) toggleInspector(inspectKey);
     });
     els.ack.addEventListener('click', () => rt.loseNextAck(!(rt.staging.loseNextAck || rt.tracker.loseNextAck)));
     els.overload.addEventListener('click', () => rt.overload(!(rt.providers.main.failNext > 0)));
@@ -1865,7 +2517,7 @@
     margin-inline: calc((100% - var(--rt-stage-width)) / 2);
     background: var(--paper);
   }
-  .rt-scroll { overflow-x: auto; }
+  .rt-scroll { position: relative; overflow-x: auto; }
   .rt-svg { display: block; width: 100%; min-width: 960px; height: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   .rt-swipe { display: none; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 0.76rem; }
   .rt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1888,7 +2540,33 @@
   .rt-warn { fill: #9a5c00; font-weight: 600; }
   .rt-ok { fill: #2f7d4f; font-weight: 600; }
   .rt-bad { fill: #b3261e; font-weight: 600; }
-  .rt-wire { fill: none; stroke: #c6ced6; stroke-width: 1.3; }
+  /* The wires are wide pale bands. A route warms in the color of its latest message as traffic passes, and each
+     envelope draws a short trail behind it. */
+  .rt-wire { fill: none; stroke: #e3e8ec; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+  .rt-band, .rt-tail { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .rt-tail { stroke-width: 5; opacity: 0.4; }
+  .rt-heat-request { stroke: var(--accent); }
+  .rt-heat-reply { stroke: #2f7d4f; }
+  .rt-heat-error { stroke: #b3261e; }
+
+  /* Tracing a box fades the rest. Its own outline turns dark, its supervisors amber, and the routes to the boxes it
+     messages are drawn as marching dashes. The tour lights its boxes in yellow. */
+  .rt-hoverable, .rt-wires, .rt-heat { transition: opacity 160ms ease; }
+  .rt-svg.rt-focus .rt-hoverable:not(.rt-lit):not(.rt-lit-self):not(.rt-lit-sup) { opacity: 0.22; }
+  .rt-svg.rt-focus .rt-wires, .rt-svg.rt-focus .rt-heat { opacity: 0.4; }
+  .rt-lit-self:not(:hover):not(:focus-within) > rect:first-of-type:not(.rt-down) { stroke: var(--ink); stroke-width: 2.2; }
+  .rt-lit-sup > rect:first-of-type:not(.rt-down) { stroke: #b26a00; stroke-width: 2; }
+  .rt-tour-lit > rect:first-of-type:not(.rt-down) { stroke: #c99700; stroke-width: 2.4; }
+  .rt-tour-lit { filter: drop-shadow(0 0 5px rgb(242 194 48 / 0.85)); }
+  .rt-trace { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-dasharray: 5 5; animation: rt-march 0.8s linear infinite; }
+  @keyframes rt-march { to { stroke-dashoffset: -10; } }
+
+  /* The magnifier that opens a box's panel. */
+  .rt-lens { cursor: zoom-in; outline: none; }
+  .rt-lens-disc { fill: #fff; stroke: #aab4be; stroke-width: 1; transition: fill 120ms ease, stroke 120ms ease; }
+  .rt-lens-glass { fill: none; stroke: #4d5862; stroke-width: 1.4; stroke-linecap: round; }
+  .rt-lens:hover .rt-lens-disc, .rt-lens:focus-visible .rt-lens-disc, .rt-lens.rt-open .rt-lens-disc { fill: var(--accent); stroke: var(--accent); }
+  .rt-lens:hover .rt-lens-glass, .rt-lens:focus-visible .rt-lens-glass, .rt-lens.rt-open .rt-lens-glass { stroke: #fff; }
   .rt-session-body { fill: #f1f8f3; stroke: none; }
 
   .rt-card { fill: var(--paper); stroke: #9aa6b1; stroke-width: 1.2; transition: fill 160ms ease, stroke 160ms ease; }
@@ -1931,6 +2609,82 @@
   .rt-pulse { fill: #7d8892; }
   .rt-pulse-up { fill: #b26a00; }
   .rt-supline { stroke: #b26a00; stroke-width: 2; stroke-dasharray: 6 4; }
+
+  /* A box's panel, beside the box inside the diagram. */
+  .rt-inspector { position: absolute; z-index: 2; width: min(330px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow-y: auto; box-sizing: border-box;
+    padding: 12px 14px; border: 1px solid var(--ink); background: var(--paper); box-shadow: 3px 3px 0 var(--button-shade); font-size: 0.76rem; line-height: 1.45; }
+  .rt-inspector[hidden] { display: none; }
+  .rt-insp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rt-insp-kind { margin: 0; color: var(--muted); font-size: 0.7rem; font-weight: 600; }
+  .rt-insp-close { width: 26px; height: 26px; margin: -6px -8px 0 0; border: 0; background: none; color: var(--muted); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+  .rt-insp-close:hover { color: var(--accent); }
+  .rt-insp-title { margin: 0 0 8px; color: var(--ink); font: 700 0.92rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .rt-insp-body dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin: 0 0 6px; }
+  .rt-insp-body dt { color: var(--muted); }
+  .rt-insp-body dd { margin: 0; overflow-wrap: anywhere; }
+  .rt-insp-label { margin: 8px 0 2px; font-weight: 650; }
+  .rt-insp-list { margin: 0 0 6px; padding-left: 2em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; }
+  .rt-insp-list li { overflow-wrap: anywhere; }
+  .rt-insp-note { margin: 6px 0; color: var(--muted); }
+  .rt-insp-body pre { margin: 2px 0 6px; padding: 6px 8px; overflow-x: auto; background: var(--paper-soft); font-size: 0.68rem; line-height: 1.4; }
+  .rt-insp-chapter { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.7rem; }
+  .rt-insp-chapter a, .rt-tour-chapter a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+
+  /* The hint strip above the diagram. */
+  .rt-guide { min-height: 40px; padding: 10px 14px; box-sizing: border-box; border: 1px solid var(--rule); border-bottom: 0; background: var(--paper-soft); }
+  .rt-hint { margin: 0; color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
+
+  /* The guided tour lives in a card in the bottom right corner of the window, opened from a button in the same place.
+     It moves to the left corner when it would cover a box the step lights. */
+  .rt-launch, .rt-tour { position: fixed; right: 24px; bottom: 24px; z-index: 30; }
+  .rt-launch { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px 0 12px; border: 0; background: var(--accent); color: #fff;
+    font: inherit; font-size: 0.86rem; font-weight: 650; cursor: pointer; box-shadow: 3px 3px 0 var(--button-shade); }
+  .rt-launch svg { width: 20px; height: 20px; }
+  .rt-launch circle { fill: none; stroke: #fff; stroke-width: 1.5; }
+  .rt-launch path { fill: #fff; }
+  .rt-launch:hover { background: var(--accent-dark); }
+  .rt-launch:active { box-shadow: 1px 1px 0 var(--button-shade); transform: translate(2px, 2px); }
+  .rt-launch[hidden], .rt-tour[hidden] { display: none; }
+  .rt-tour { width: min(370px, calc(100vw - 32px)); max-height: calc(100svh - 120px); overflow-y: auto; box-sizing: border-box; padding: 14px 16px 16px;
+    border: 1px solid var(--ink); border-top: 4px solid #e2b007; background: var(--paper); color: var(--ink); box-shadow: 4px 4px 0 var(--button-shade), 0 12px 32px rgb(23 27 31 / 0.14); }
+  .rt-tour.rt-tour-left { right: auto; left: 24px; }
+  .rt-tour-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .rt-tour-meta { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 0.72rem; font-weight: 650; }
+  .rt-tour-paused { padding: 1px 6px; background: var(--ink); color: #fff; font-size: 0.64rem; letter-spacing: 0.02em; }
+  .rt-tour-paused[hidden] { display: none; }
+  .rt-tour-tools { display: flex; gap: 2px; margin: -6px -8px 0 0; }
+  .rt-tour-tools button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .rt-tour-tools button:hover { color: var(--accent); }
+  .rt-tour-tools svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 140ms ease; }
+  .rt-tour-folded [data-rt="tour-min"] svg { transform: rotate(180deg); }
+  .rt-tour-dots { display: flex; gap: 4px; margin: 8px 0 12px; padding: 0; list-style: none; }
+  .rt-tour-dots li { flex: 1; height: 3px; background: var(--rule); }
+  .rt-tour-dots li.rt-done { background: #c9b8f0; }
+  .rt-tour-dots li.rt-now { background: var(--accent); }
+  .rt-tour-title { margin: 0; font-size: 1.02rem; font-weight: 700; line-height: 1.3; }
+  .rt-tour-waiting .rt-tour-title::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--accent);
+    animation: rt-pulse 1.2s ease-in-out infinite; }
+  @keyframes rt-pulse { 50% { opacity: 0.25; } }
+  .rt-tour-body { margin: 6px 0 0; font-size: 0.86rem; line-height: 1.55; }
+  .rt-tour-chapter { margin: 10px 0 0; color: var(--muted); font-size: 0.72rem; }
+  .rt-tour-waiting .rt-tour-chapter { display: none; }
+  .rt-tour-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; margin-top: 14px; }
+  .rt-tour-waiting .rt-tour-actions { display: none; }
+  .rt-tour-primary { min-height: 34px; padding: 0 14px; border: 0; background: var(--accent); color: #fff; font: inherit; font-size: 0.8rem; font-weight: 650; cursor: pointer;
+    box-shadow: 3px 3px 0 var(--button-shade); }
+  .rt-tour-primary:hover { background: var(--accent-dark); }
+  .rt-tour-primary:active { box-shadow: 1px 1px 0 var(--button-shade); transform: translate(2px, 2px); }
+  .rt-tour-secondary { padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .rt-tour-primary[hidden], .rt-tour-secondary[hidden] { display: none; }
+  .rt-tour-folded .rt-tour-dots, .rt-tour-folded .rt-tour-more, .rt-tour-folded .rt-tour-actions { display: none; }
+  .rt-tour-folded .rt-tour-title { margin-top: 4px; font-size: 0.9rem; }
+  .rt-launch:focus-visible, .rt-tour-primary:focus-visible, .rt-tour-secondary:focus-visible, .rt-tour-tools button:focus-visible, .rt-insp-close:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .rt-trace, .rt-tour-waiting .rt-tour-title::before { animation: none; }
+    .rt-hoverable, .rt-wires, .rt-heat, .rt-tour-tools svg { transition: none; }
+  }
 
   .rt-legend { display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 8px 30px; margin: 0 0 18px; padding: 0; list-style: none; color: var(--muted); font-size: 0.74rem; }
   .rt-legend li { display: inline-flex; align-items: center; gap: 7px; line-height: 1.2; }
@@ -1978,5 +2732,7 @@
     .rt-kind { min-width: 0; }
     .rt-svg { min-width: 1080px; }
     .rt-swipe { display: block; }
+    .rt-launch { right: 12px; bottom: 12px; }
+    .rt-tour { right: 12px; bottom: 12px; width: calc(100vw - 24px); max-height: 46svh; }
   }
 </style>
