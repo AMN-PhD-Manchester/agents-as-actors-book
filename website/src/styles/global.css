@@ -7,6 +7,7 @@
   --rule: #dfe4e8;
   --accent: #5a3ea6;        /* a deep purple, near the model actors' color on the runtime map */
   --accent-dark: #47308a;
+  --button-shade: rgb(23 27 31 / 0.18);   /* a flat shade on a button's right and bottom edges */
   --site-width: min(1400px, calc(100% - 48px));   /* one width for each row, the demo's */
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
@@ -65,6 +66,9 @@ h1 { margin-bottom: 12px; font-size: clamp(2.8rem, 5vw, 4.1rem); line-height: 1;
 .hero-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 18px; margin-top: 30px; }
 .primary-link { display: inline-flex; min-height: 40px; align-items: center; gap: 10px; padding: 0 14px; background: var(--accent); color: #fff; font-size: 0.82rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .primary-link:hover { background: var(--accent-dark); }
+/* The standalone buttons carry a shade on their right and bottom edges, which they press into while held down. */
+.primary-link, .rt-badge { box-shadow: 3px 3px 0 var(--button-shade); transition: box-shadow 90ms ease, transform 90ms ease; }
+.primary-link:active, .rt-badge:active { box-shadow: 1px 1px 0 var(--button-shade); transform: translate(2px, 2px); }
 .underlined-link { color: var(--accent); font-size: 0.82rem; font-weight: 600; text-decoration-thickness: 1px; }
 
 .chapters-section { padding-block: 57px; }

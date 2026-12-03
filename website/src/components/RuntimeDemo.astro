@@ -1856,7 +1856,15 @@
   .rt-stats div:nth-child(n+4) { grid-column: span 3; }
   .rt-stats dt { color: var(--muted); font-size: 0.68rem; white-space: nowrap; }
   .rt-stats dd { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-  .rt-stage { background: var(--paper); }
+  /* The diagram may run wider than the rest of the page, up to 1800px, keeping 24px clear of each edge of the window,
+     and no wider than lets its full height fit on screen below the header. It never gets narrower than the page, so on
+     smaller screens it sits in the page's column as before. */
+  .rt-stage {
+    --rt-stage-width: max(100%, min(1800px, calc(100vw - 48px), calc((100svh - 140px) * 1200 / 650)));
+    width: var(--rt-stage-width);
+    margin-inline: calc((100% - var(--rt-stage-width)) / 2);
+    background: var(--paper);
+  }
   .rt-scroll { overflow-x: auto; }
   .rt-svg { display: block; width: 100%; min-width: 960px; height: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   .rt-swipe { display: none; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 0.76rem; }
