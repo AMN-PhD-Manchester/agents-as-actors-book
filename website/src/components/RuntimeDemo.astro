@@ -79,9 +79,6 @@
         <li><svg viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" rx="3" class="rt-card rt-down" /></svg>crashed or restarting</li>
       </ul>
     <div class="rt-stage">
-      <div class="rt-guide">
-        <p class="rt-hint" data-rt="hint"></p>
-      </div>
       <p class="rt-swipe">Swipe the diagram sideways to see all of the runtime.</p>
       <div class="rt-scroll">
         <svg class="rt-svg" viewBox="0 0 1200 650" role="group" aria-label="The runtime's actor tree, journal, effect ledger and the systems outside it. Actors that can be crashed are buttons, reached with Tab, and Enter crashes them. Each actor and store has a magnifier button that opens a panel showing its state."></svg>
@@ -1300,26 +1297,6 @@
     compensable: 'Compensable. It changes the world but can be undone, and it runs once per key through the effect ledger.',
     irreversible: 'Irreversible. It cannot be undone, so the effect ledger makes sure it happens once.',
   };
-  const DESC = {
-    '/models': [8, '/models is a supervisor. It restarts a crashed model actor on its own, one_for_one, and escalates after more than five restarts in ten seconds.'],
-    '/models/main': [5, 'The main model actor. TICKET-42 and the reviewer send it Complete requests, and it calls the provider in the background, retrying with backoff when the provider is overloaded.'],
-    '/models/small': [5, 'The small model actor, which writes the thread title, up to four calls at once.'],
-    '/tools': [8, '/tools supervises one actor per tool, so a hanging or crashing tool is restarted without taking the session down.'],
-    '/sessions': [8, '/sessions starts one agent session per ticket and restarts a crashed session, which then carries on from its journal.'],
-    [TASK]: [3, 'TICKET-42, the coder agent session. It asks the models, calls the tools and journals every step, handling one message at a time from its mailbox.'],
-    [SUBAGENTS]: [8, 'A dynamic supervisor inside the session. It starts sub-agents when the coder asks for them, at most two at once.'],
-    [REVIEWER]: [14, 'The reviewer sub-agent. It is temporary, so a crash stops it instead of restarting it, and the coder gets an error back to handle.'],
-    journal: [10, 'Durable state. Every model reply and tool result is appended before the session goes on, and a restarted session replays it instead of calling the model again.'],
-    ledger: [11, 'Durable state with one key per side effect. A lost acknowledgment is settled by looking the key up, not by doing the effect again.'],
-    providers: [5, 'Outside the process, the model APIs. Scripted models stand in for Claude, OpenAI and Ollama here.'],
-    workspace: [6, 'Outside the process, the repository the agent fixes.'],
-    staging: [11, 'Outside the process, staging, which dedupes deployments by key.'],
-    tracker: [11, 'Outside the process, the ticket tracker. It keeps duplicate comments, so the ledger has to stop them.'],
-    ticket: [4, 'The ticket enters the runtime as a RunTask message to /sessions.'],
-  };
-  TOOLS.forEach((tool) => {
-    DESC[`/tools/${tool.name}`] = [tool.service ? 11 : 6, `A tool actor under /tools. ${EFFECT[tool.effect]}`];
-  });
   function routeFor(a, b) {
     if (a === TASK && b === 'journal') return [[592, GEO.task.y + GEO.task.h], [592, GEO.journal.y]];
     if (a === 'journal' && b === TASK) return routeFor(b, a).reverse();
@@ -1647,17 +1624,10 @@
         const route = routeFor(a, b);
         if (route) el('path', { d: pathD(route), class: 'rt-trace' }, els.trace);
       }
-      renderHint();
     }
     function setHover(key) {
       hoverKey = key;
       applyFocus();
-    }
-    function renderHint() {
-      const key = hoverKey || inspectKey;
-      const d = key && DESC[key];
-      if (d) els.hint.textContent = `${d[1]} Chapter ${d[0]}, ${CHAPTERS[d[0]]}.`;
-      else els.hint.textContent = 'Hover an actor to trace its supervisor and the actors it messages. Its magnifier opens it up, and a click crashes it.';
     }
 
     // ----- drawing each frame -----
@@ -2364,7 +2334,7 @@
     section.querySelectorAll('[data-stat]').forEach((node) => { els.stats[node.dataset.stat] = node; });
     const pick = (name) => section.querySelector(`[data-rt="${name}"]`);
     Object.assign(els, {
-      hint: pick('hint'), tour: pick('tour'), tourStart: pick('tour-start'), tourCount: pick('tour-count'), tourChapter: pick('tour-chapter'),
+      tour: pick('tour'), tourStart: pick('tour-start'), tourCount: pick('tour-count'), tourChapter: pick('tour-chapter'),
       tourDots: pick('tour-dots'), tourMin: pick('tour-min'), stage: section.querySelector('.rt-stage'),
       tourPaused: pick('tour-paused'), tourTitle: pick('tour-title'), tourBody: pick('tour-body'), tourPrimary: pick('tour-primary'),
       tourSecondary: pick('tour-secondary'), insp: pick('inspector'), inspKind: pick('insp-kind'), inspTitle: pick('insp-title'),
@@ -2630,9 +2600,6 @@
   .rt-insp-chapter { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.7rem; }
   .rt-insp-chapter a, .rt-tour-chapter a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 
-  /* The hint strip above the diagram. */
-  .rt-guide { min-height: 40px; padding: 10px 14px; box-sizing: border-box; border: 1px solid var(--rule); border-bottom: 0; background: var(--paper-soft); }
-  .rt-hint { margin: 0; color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
 
   /* The guided tour lives in a card in the bottom right corner of the window, opened from a button in the same place.
      It moves to the left corner when it would cover a box the step lights. */
