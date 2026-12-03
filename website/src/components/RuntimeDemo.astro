@@ -66,7 +66,7 @@
     </div>
 
     <ul class="rt-legend" aria-label="Legend">
-        <li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" class="rt-dot-sup" /></svg>actor</li>
+        <li><svg viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" rx="3" class="rt-card" /></svg>actor</li>
         <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" rx="3" class="rt-store" /></svg>durable state</li>
         <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" rx="3" class="rt-outside" /></svg>outside the process</li>
         <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-request" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>request</li>
@@ -1342,8 +1342,7 @@
       const s = { g, box, path };
       s.rect = el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, rx: RADIUS.column,
         class: opts.inner ? 'rt-col rt-col-inner' : 'rt-col' }, g);
-      el('circle', { cx: box.x + 15, cy: box.y + 17.5, r: 4, class: 'rt-dot-sup' }, g);
-      text(g, box.x + 25, box.y + 22, 'rt-col-name', label);
+      text(g, box.x + 13, box.y + 22, 'rt-col-name', label);
       s.desc = text(g, box.x + box.w - 13, box.y + 22, 'rt-col-desc', '', { 'text-anchor': 'end' });
       if (opts.empty) s.empty = text(g, box.x + box.w / 2, box.y + opts.emptyY, 'rt-empty', opts.empty, { 'text-anchor': 'middle' });
       return s;
@@ -1445,12 +1444,13 @@
     }
     function drawCard(c, cell, describe) {
       const state = cellState(cell);
-      const down = state === 'crashed' || state === 'restarting' || state === 'stopped';
+      // A gone cell is a child its restarting supervisor has stopped and not yet started again.
+      const down = state === 'crashed' || state === 'restarting' || state === 'stopped' || state === 'gone';
       set(c.rect, 'class', `rt-card${down ? ' rt-down' : state === 'busy' ? ' rt-busy' : ''}`);
       let status;
       if (state === 'crashed') status = 'crashed';
       else if (state === 'restarting') status = 'restarting';
-      else if (state === 'stopped') status = 'stopped';
+      else if (state === 'stopped' || state === 'gone') status = 'stopped';
       else if (state === 'busy' && !cell.held) status = `handling ${cell.current.msg.type}`;
       else status = describe(cell.actor) || 'idle';
       const room = c.opts.rows === 'model' ? c.box.w - 26 : c.box.w - 26 - 102;
@@ -1894,7 +1894,6 @@
   .rt-status-busy { fill: var(--accent); font-weight: 600; }
   .rt-status-down { fill: #b3261e; font-weight: 600; }
   .rt-last { fill: #4b555e; font-size: 10.5px; font-style: italic; }
-  .rt-dot-sup { fill: var(--ink); }
   .rt-dot-models { fill: #6b4fbb; }
   .rt-dot-sessions { fill: #2f7d4f; }
   .rt-dot-tools { fill: #a86b00; }
