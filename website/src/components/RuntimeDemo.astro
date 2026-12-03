@@ -6,7 +6,7 @@
 <section class="rt-section" id="runtime" aria-labelledby="rt-heading">
   <div class="rt-inner">
     <div class="rt-head">
-      <h2 id="rt-heading">The book's runtime</h2>
+      <h2 id="rt-heading">The agent runtime you build</h2>
       <div class="rt-head-body">
         <div class="rt-intro">
           <p>
@@ -67,15 +67,15 @@
 
     <ul class="rt-legend" aria-label="Legend">
         <li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" class="rt-dot-sup" /></svg>actor</li>
-        <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" class="rt-store" /></svg>durable state</li>
-        <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" class="rt-outside" /></svg>outside the process</li>
+        <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" rx="3" class="rt-store" /></svg>durable state</li>
+        <li><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="12" rx="3" class="rt-outside" /></svg>outside the process</li>
         <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-request" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>request</li>
         <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-reply" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>reply</li>
         <li><svg viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="11" class="rt-env rt-env-error" /><path d="M1 1l8 6 8-6" class="rt-flap" /></svg>error</li>
         <li><svg viewBox="0 0 40 12" aria-hidden="true"><rect x="1" y="2.5" width="10" height="7" class="rt-mdot rt-env-request" /><rect x="14" y="2.5" width="10" height="7" class="rt-mdot rt-env-step" /><rect x="27" y="2.5" width="10" height="7" class="rt-mslot" /></svg>mailbox, messages waiting their turn</li>
         <li><svg viewBox="0 0 30 12" aria-hidden="true"><rect x="0" y="8" width="22" height="3" class="rt-bar" /></svg>handling one message</li>
-        <li><svg viewBox="0 0 26 14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" class="rt-badge-box" /><text x="13" y="10.5" text-anchor="middle" class="rt-badge-text">↻1</text></svg>restarts</li>
-        <li><svg viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" class="rt-card rt-down" /></svg>crashed or restarting</li>
+        <li><svg viewBox="0 0 26 14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" rx="3" class="rt-badge-box" /><text x="13" y="10.5" text-anchor="middle" class="rt-badge-text">↻1</text></svg>restarts</li>
+        <li><svg viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" rx="3" class="rt-card rt-down" /></svg>crashed or restarting</li>
       </ul>
     <div class="rt-stage">
       <p class="rt-swipe">Swipe the diagram sideways to see all of the runtime.</p>
@@ -1261,6 +1261,9 @@
     let seen = 0;
     let supLines = [];
 
+    // Corner radii for the boxes, largest for the kernel that holds the rest.
+    const RADIUS = { card: 8, column: 10, kernel: 14 };
+    let defs, clips = 0;
     function el(tag, attrs = {}, parent) {
       const node = document.createElementNS(SVGNS, tag);
       for (const key in attrs) node.setAttribute(key, attrs[key]);
@@ -1310,11 +1313,13 @@
       const g = el('g', { class: 'rt-node', transform: `translate(${box.x} ${box.y})` }, parent);
       if (opts.crash) crashable(g, opts.crash, opts.label);
       const c = { g, box, opts };
-      c.rect = el('rect', { width: box.w, height: box.h, class: 'rt-card' }, g);
+      c.rect = el('rect', { width: box.w, height: box.h, rx: RADIUS.card, class: 'rt-card' }, g);
+      c.clip = `rt-clip-${++clips}`;
+      el('rect', { width: box.w, height: box.h, rx: RADIUS.card }, el('clipPath', { id: c.clip }, defs));
       el('circle', { cx: 13, cy: 16, r: 4, class: `rt-dot-${opts.group}` }, g);
       c.name = text(g, 23, 20.5, 'rt-name', opts.name || '');
       c.badge = el('g', { class: 'rt-badge', style: 'display:none' }, g);
-      el('rect', { x: 0, y: -10.5, width: 26, height: 14, class: 'rt-badge-box' }, c.badge);
+      el('rect', { x: 0, y: -10.5, width: 26, height: 14, rx: 3, class: 'rt-badge-box' }, c.badge);
       c.badgeText = text(c.badge, 13, 0, 'rt-badge-text', '', { 'text-anchor': 'middle' });
       const modelRows = opts.rows === 'model';
       c.tag = text(g, modelRows ? 13 : box.w - 11, modelRows ? 37 : 20.5, opts.tagClass || 'rt-tag', opts.tag || '',
@@ -1328,14 +1333,15 @@
       c.more = text(g, slotX + 5 * 11 + 1, slotY + 6.5, 'rt-more');
       if (opts.rows === 'session') c.last = text(g, 13, 55, 'rt-last');
       const barY = opts.rows === 'session' ? 63 : box.h - 3;
-      c.bar = el('rect', { x: 0, y: barY, width: 0, height: 3, class: 'rt-bar' }, g);
+      c.bar = el('rect', { x: 0, y: barY, width: 0, height: 3, class: 'rt-bar', 'clip-path': `url(#${c.clip})` }, g);
       return c;
     }
     function supervisorBox(parent, box, path, label, opts = {}) {
       const g = el('g', { class: 'rt-sup' }, parent);
       if (opts.crash) crashable(g, path, path);
       const s = { g, box, path };
-      s.rect = el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, class: opts.inner ? 'rt-col rt-col-inner' : 'rt-col' }, g);
+      s.rect = el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, rx: RADIUS.column,
+        class: opts.inner ? 'rt-col rt-col-inner' : 'rt-col' }, g);
       el('circle', { cx: box.x + 15, cy: box.y + 17.5, r: 4, class: 'rt-dot-sup' }, g);
       text(g, box.x + 25, box.y + 22, 'rt-col-name', label);
       s.desc = text(g, box.x + box.w - 13, box.y + 22, 'rt-col-desc', '', { 'text-anchor': 'end' });
@@ -1344,7 +1350,7 @@
     }
     function infoBox(parent, box, cls, title, tag, lines) {
       const g = el('g', {}, parent);
-      el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, class: cls }, g);
+      el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, rx: RADIUS.card, class: cls }, g);
       text(g, box.x + 13, box.y + 21, 'rt-box-title', title);
       if (tag) text(g, box.x + box.w - 12, box.y + 21, 'rt-tag', tag, { 'text-anchor': 'end' });
       const rows = [];
@@ -1354,6 +1360,8 @@
 
     function build() {
       svg.textContent = '';
+      defs = el('defs', {}, svg);
+      clips = 0;
       const back = el('g', {}, svg);
       const wires = el('g', {}, svg);
       const front = el('g', {}, svg);
@@ -1363,7 +1371,7 @@
       els.ticket.state = text(els.ticket.g, GEO.ticket.x + GEO.ticket.w - 12, GEO.ticket.y + 21, 'rt-tag', '', { 'text-anchor': 'end' });
       els.ticket.line = text(els.ticket.g, GEO.ticket.x + 13, GEO.ticket.y + 38, 'rt-line');
       const k = GEO.kernel;
-      el('rect', { x: k.x, y: k.y, width: k.w, height: k.h, class: 'rt-kernel' }, back);
+      el('rect', { x: k.x, y: k.y, width: k.w, height: k.h, rx: RADIUS.kernel, class: 'rt-kernel' }, back);
       text(back, k.x + 14, k.y + 23, 'rt-kernel-label', 'Actor kernel');
       text(back, k.x + k.w - 14, k.y + 23, 'rt-tag', 'mailboxes, supervision and addresses', { 'text-anchor': 'end' });
 
@@ -1414,7 +1422,8 @@
         '/models/main': card(front, GEO.main, { name: 'main', tag: 'coder and reviewer', group: 'models', rows: 'model', crash: '/models/main', label: '/models/main' }),
       };
       els.task = card(front, GEO.task, { name: 'TICKET-42', tag: 'agent session, the coder', group: 'sessions', rows: 'session', crash: '/sessions/TICKET-42', label: 'the TICKET-42 session' });
-      els.taskInner = el('rect', { x: 0, y: 66, width: GEO.task.w, height: GEO.task.h - 66, class: 'rt-session-body' }, els.task.g);
+      els.taskInner = el('rect', { x: 0, y: 66, width: GEO.task.w, height: GEO.task.h - 66, class: 'rt-session-body',
+        'clip-path': `url(#${els.task.clip})` }, els.task.g);
       els.task.g.insertBefore(els.taskInner, els.task.rect.nextSibling);
       els.sup.subagents = supervisorBox(front, GEO.subagents, '/sessions/TICKET-42/subagents', 'subagents',
         { crash: true, inner: true, empty: 'no sub-agent running', emptyY: 62 });
@@ -1805,7 +1814,7 @@
 <style is:global>
   .rt-section { padding-block: 24px 56px; }
   .rt-inner { width: var(--site-width); margin-inline: auto; }
-  .rt-head { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 40px; }   /* the title runs the full width, with the introduction under it */
+  .rt-head { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 88px; }   /* the title runs the full width, with the introduction under it */
   .rt-head h2 { margin-bottom: 0; font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.04em; }
   .rt-head-body { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 36px; align-items: center; }
   .rt-intro { color: var(--muted); font-size: 0.94rem; }
@@ -1953,7 +1962,7 @@
   }
   @media (max-width: 760px) {
     .rt-inner { width: calc(100% - 32px); }
-    .rt-head { grid-template-columns: 1fr; gap: 14px; }
+    .rt-head { grid-template-columns: 1fr; gap: 14px; margin-bottom: 56px; }
     .rt-head-body { grid-template-columns: 1fr; gap: 18px; }
     .rt-bottom { grid-template-columns: 1fr; }
     .rt-btn, .rt-speed button { padding: 6px 8px; white-space: normal; line-height: 1.25; hyphens: auto; overflow-wrap: anywhere; }
